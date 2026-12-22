@@ -8,7 +8,8 @@
 
   const Hub = global.HubDDPM;
   const { escapeHtml, formatNumber, formatMonthLabel, formatDateBR } = Hub.utils;
-  const { AUDIENCE_KEYS, AUDIENCE_META, AXIS_META } = Hub.constants;
+  const { AUDIENCE_KEYS, AUDIENCE_META, AXIS_META, GERENCIAS } = Hub.constants;
+  const SESSION_KEY = 'hub_ddpm_gte_session_v1';
 
   const MONTHS_OPTIONS = [
     ['01', 'Janeiro'], ['02', 'Fevereiro'], ['03', 'Março'], ['04', 'Abril'],
@@ -46,7 +47,9 @@
     settings: Hub.store.loadSettings(),
     pendingImport: null,
     pendingAttendance: null,
-    deferredInstallPrompt: null
+    deferredInstallPrompt: null,
+    session: null,
+    gateGerenciaId: null
   };
 
   /* ------------------------- Helpers de UI ------------------------- */
@@ -98,12 +101,194 @@
     const next = theme === 'dark' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', next);
     state.settings = Hub.store.saveSettings({ theme: next });
-    const sun = $('themeIconSun');
-    const moon = $('themeIconMoon');
-    if (sun && moon) {
-      sun.classList.toggle('hidden', next === 'dark');
-      moon.classList.toggle('hidden', next !== 'dark');
+    [
+      ['themeIconSun', 'themeIconMoon'],
+      ['portalThemeIconSun', 'portalThemeIconMoon']
+    ].forEach(([sunId, moonId]) => {
+      const sun = $(sunId);
+      const moon = $(moonId);
+      if (sun && moon) {
+        sun.classList.toggle('hidden', next === 'dark');
+        moon.classList.toggle('hidden', next !== 'dark');
+      }
+    });
+  }
+
+  /* ------------------- Portal & Trava por Gerência ------------------- */
+  function getGerenciaById(id) {
+    return (GERENCIAS || []).find((g) => g.id === id) || null;
+  }
+
+  function saveSession(session) {
+    state.session = session || null;
+    try {
+      if (session) {
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      } else {
+        sessionStorage.removeItem(SESSION_KEY);
+      }
+    } catch (_) {
+      // ignora falha de sessionStorage
     }
+  }
+
+  function loadSession() {
+    try {
+      const raw = sessionStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      const ger = parsed && getGerenciaById(parsed.gerenciaId);
+      if (!ger || !ger.enabled) return null;
+      return parsed;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function renderPortal() {
+    const grid = $('gerenciasGrid');
+    if (!grid) return;
+
+    grid.innerHTML = (GERENCIAS || []).map((ger) => {
+      const lockIcon = ger.enabled
+        ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Acesso credenciado</span>'
+        : '<span>Planejado</span>';
+
+      if (!ger.enabled) {
+        return `
+          <div class="gerencia-card ${escapeHtml(ger.themeClass)}" aria-disabled="true">
+            <div class="ger-head">
+              <span class="ger-sigla">${escapeHtml(ger.sigla)}</span>
+              <span class="ger-lock">${lockIcon}</span>
+            </div>
+            <div>
+              <div class="ger-title">${escapeHtml(ger.nome)}</div>
+              <div class="ger-sub">${escapeHtml(ger.subtitulo)}</div>
+            </div>
+            <p class="ger-desc">${escapeHtml(ger.descricao)}</p>
+            <div class="ger-foot">
+              <span>Módulo reservado para expansão</span>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <button type="button" class="gerencia-card ${escapeHtml(ger.themeClass)}" data-gerencia-id="${escapeHtml(ger.id)}">
+          <div class="ger-head">
+            <span class="ger-sigla">${escapeHtml(ger.sigla)}</span>
+            <span class="ger-lock">${lockIcon}</span>
+          </div>
+          <div>
+            <div class="ger-title">${escapeHtml(ger.nome)}</div>
+            <div class="ger-sub">${escapeHtml(ger.subtitulo)}</div>
+          </div>
+          <p class="ger-desc">${escapeHtml(ger.descricao)}</p>
+          <div class="ger-foot">
+            <span>Entrar no painel ${escapeHtml(ger.sigla)}</span>
+            <span aria-hidden="true">→</span>
+          </div>
+        </button>
+      `;
+    }).join('');
+
+    grid.querySelectorAll('[data-gerencia-id]').forEach((card) => {
+      card.addEventListener('click', () => {
+        openAccessGate(card.getAttribute('data-gerencia-id'));
+      });
+    });
+  }
+
+  function switchGateTab(tabKey) {
+    document.querySelectorAll('[data-gate-tab]').forEach((btn) => {
+      btn.setAttribute('aria-selected', btn.getAttribute('data-gate-tab') === tabKey ? 'true' : 'false');
+    });
+    $('gatePanelGoogle').classList.toggle('hidden', tabKey !== 'google');
+    $('gatePanelLocal').classList.toggle('hidden', tabKey !== 'local');
+    $('btnGateConnectGoogle').classList.toggle('hidden', tabKey !== 'google');
+    $('btnGateEnterLocal').classList.toggle('hidden', tabKey !== 'local');
+    $('gateFeedback').classList.add('hidden');
+    $('gateFeedback').textContent = '';
+  }
+
+  function setGateFeedback(msg) {
+    const el = $('gateFeedback');
+    if (!msg) {
+      el.classList.add('hidden');
+      el.textContent = '';
+      return;
+    }
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  }
+
+  function openAccessGate(gerenciaId) {
+    const ger = getGerenciaById(gerenciaId);
+    if (!ger || !ger.enabled) return;
+    state.gateGerenciaId = ger.id;
+
+    const badge = $('gateBadge');
+    badge.textContent = ger.sigla;
+    badge.className = `badge ${ger.id === 'gfc' ? 'badge-ddpm' : (ger.id === 'gte' ? 'badge-gte' : 'badge-hub')}`;
+    $('gateTitle').textContent = `Acesso — ${ger.nome}`;
+    $('gateSubtitle').textContent = ger.subtitulo;
+
+    $('gateEmail').value = state.settings.googleClientEmailHint || '';
+    $('gateSheetsUrl').value = state.settings.sheetsUrl || '';
+    $('gateSheetsToken').value = state.settings.sheetsToken || '';
+    $('gateLocalUser').value = state.settings.googleClientEmailHint || '';
+
+    switchGateTab('google');
+    setGateFeedback('');
+    openDialog('modalAccessGate');
+  }
+
+  function applyGerenciaScopeUI() {
+    const ger = state.session ? getGerenciaById(state.session.gerenciaId) : null;
+    const allowed = ger ? ger.allowedViews : ['consolidado', 'ddpm_pedagogica', 'gte_te'];
+
+    document.querySelectorAll('[data-view-btn]').forEach((btn) => {
+      const btnView = btn.getAttribute('data-view-btn');
+      btn.classList.toggle('hidden', !allowed.includes(btnView));
+    });
+
+    const tabsWrap = document.querySelector('.segmented');
+    if (tabsWrap) {
+      tabsWrap.classList.toggle('hidden', allowed.length <= 1);
+    }
+  }
+
+  async function enterGerenciaSession(sessionInfo) {
+    const ger = getGerenciaById(sessionInfo.gerenciaId);
+    if (!ger || !ger.enabled) return;
+
+    saveSession({
+      gerenciaId: ger.id,
+      mode: sessionInfo.mode || 'local',
+      email: sessionInfo.email || '',
+      enteredAt: new Date().toISOString()
+    });
+
+    state.view = ger.view;
+    state.equipe = 'todas';
+
+    $('portalScreen').hidden = true;
+    $('appShell').hidden = false;
+
+    applyGerenciaScopeUI();
+    renderAll();
+  }
+
+  function lockAndReturnToPortal() {
+    saveSession(null);
+    setSidebarOpen(false);
+    $('appShell').hidden = true;
+    $('portalScreen').hidden = false;
+    state.gateGerenciaId = null;
+    state.busca = '';
+    const searchInput = $('filterSearch');
+    if (searchInput) searchInput.value = '';
+    showToast('Painel bloqueado. Sessão encerrada com segurança.', 'ok');
   }
 
   function formatPct(val) {
@@ -117,12 +302,12 @@
 
     const titles = {
       consolidado: {
-        title: 'Visão Geral — DDPM (Consolidado)',
-        sub: 'Soma institucional das formações pedagógicas (GFC e equipes DDPM) com as formações de Tecnologia Educacional (GTE).'
+        title: 'Direção DDPM — Consolidado',
+        sub: 'Soma institucional das formações da GFC (pedagógicas) com a GTE (Tecnologia Educacional).'
       },
       ddpm_pedagogica: {
-        title: 'DDPM • Formação Pedagógica',
-        sub: 'GFC e demais equipes pedagógicas da Divisão de Desenvolvimento Profissional do Magistério (exceto TE/GTE).'
+        title: 'GFC • Formação Pedagógica',
+        sub: 'Gerência de Formação Continuada e demais equipes pedagógicas da DDPM (exceto TE/GTE).'
       },
       gte_te: {
         title: 'GTE • Tecnologia Educacional (TE)',
@@ -149,14 +334,19 @@
 
     // Selo de modo de acesso
     const accessBadge = $('accessModeBadge');
-    if (state.settings.sheetsUrl) {
-      accessBadge.textContent = 'Google Sheets Conectado';
+    const ger = state.session ? getGerenciaById(state.session.gerenciaId) : null;
+    const gerPrefix = ger ? `${ger.sigla} • ` : '';
+    if (state.session && state.session.mode === 'google') {
+      accessBadge.textContent = `${gerPrefix}Google Credenciado`;
       accessBadge.className = 'badge badge-gte';
-    } else if (state.settings.googleClientEmailHint) {
-      accessBadge.textContent = `Local • ${state.settings.googleClientEmailHint}`;
+    } else if (state.session && state.session.email) {
+      accessBadge.textContent = `${gerPrefix}${state.session.email}`;
       accessBadge.className = 'badge badge-hub';
+    } else if (state.settings.sheetsUrl) {
+      accessBadge.textContent = `${gerPrefix}Google Conectado`;
+      accessBadge.className = 'badge badge-gte';
     } else {
-      accessBadge.textContent = 'Modo Local (Offline OK)';
+      accessBadge.textContent = `${gerPrefix}Modo Local`;
       accessBadge.className = 'badge';
     }
 
@@ -735,9 +925,74 @@
       renderAll();
     });
 
-    $('btnThemeToggle').addEventListener('click', () => {
+    // Tema (painel e portal)
+    const toggleTheme = () => {
       const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       applyTheme(next);
+    };
+    $('btnThemeToggle').addEventListener('click', toggleTheme);
+    $('btnPortalThemeToggle').addEventListener('click', toggleTheme);
+
+    // Portal & Gate de acesso por gerência
+    $('btnPortalLgpdInfo').addEventListener('click', openSecurityModal);
+    $('btnExitToPortal').addEventListener('click', lockAndReturnToPortal);
+    $('btnNavExitPortal').addEventListener('click', lockAndReturnToPortal);
+
+    document.querySelectorAll('[data-gate-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => switchGateTab(btn.getAttribute('data-gate-tab')));
+    });
+
+    $('btnGateConnectGoogle').addEventListener('click', async () => {
+      const ger = getGerenciaById(state.gateGerenciaId);
+      if (!ger) return;
+      const email = $('gateEmail').value.trim();
+      const url = $('gateSheetsUrl').value.trim();
+      const token = $('gateSheetsToken').value.trim();
+
+      if (!url) {
+        setGateFeedback('Informe a URL do Web App (Google Apps Script) ou altere para a aba "Modo Local (Offline / Testes)".');
+        return;
+      }
+
+      const btn = $('btnGateConnectGoogle');
+      const prevText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Verificando...';
+      setGateFeedback('');
+
+      try {
+        const res = await Hub.importers.syncFromGoogleEndpoint(url, token, ger.id);
+        state.settings = Hub.store.saveSettings({
+          sheetsUrl: url,
+          sheetsToken: token,
+          googleClientEmailHint: email || state.settings.googleClientEmailHint,
+          lastSyncAt: new Date().toISOString()
+        });
+        state.records = await Hub.store.mergeRecords(state.records, res.records || [], 'replace');
+        if (Array.isArray(res.presencasAnonimas)) {
+          state.attendance = await Hub.store.saveAttendance(res.presencasAnonimas);
+        }
+        closeDialog('modalAccessGate');
+        await enterGerenciaSession({ gerenciaId: ger.id, mode: 'google', email });
+        showToast(`Acesso autorizado! Painel ${ger.sigla} sincronizado com o Google Planilhas.`, 'ok');
+      } catch (err) {
+        setGateFeedback(err.message || 'Não foi possível validar o acesso no Google Planilhas.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prevText;
+      }
+    });
+
+    $('btnGateEnterLocal').addEventListener('click', async () => {
+      const ger = getGerenciaById(state.gateGerenciaId);
+      if (!ger) return;
+      const localUser = $('gateLocalUser').value.trim();
+      if (localUser) {
+        state.settings = Hub.store.saveSettings({ googleClientEmailHint: localUser });
+      }
+      closeDialog('modalAccessGate');
+      await enterGerenciaSession({ gerenciaId: ger.id, mode: 'local', email: localUser });
+      showToast(`Painel ${ger.sigla} aberto em Modo Local.`, 'ok');
     });
 
     $('btnPrintReport').addEventListener('click', () => global.print());
@@ -866,9 +1121,10 @@
     $('btnSyncGoogleNow').addEventListener('click', async () => {
       const url = $('gsheetsUrl').value.trim();
       const token = $('gsheetsToken').value.trim();
+      const gerId = state.session ? state.session.gerenciaId : '';
       try {
         showToast('Consultando Google Planilhas...', '');
-        const res = await Hub.importers.syncFromGoogleEndpoint(url, token);
+        const res = await Hub.importers.syncFromGoogleEndpoint(url, token, gerId);
         state.settings = Hub.store.saveSettings({
           sheetsUrl: url,
           sheetsToken: token,
@@ -884,13 +1140,14 @@
     $('btnPushGoogleNow').addEventListener('click', async () => {
       const url = $('gsheetsUrl').value.trim();
       const token = $('gsheetsToken').value.trim();
+      const gerId = state.session ? state.session.gerenciaId : '';
       if (state.records.length === 0) {
         showToast('Não há formações locais para enviar.', 'warn');
         return;
       }
       try {
         showToast(`Enviando ${state.records.length} formação(ões) para o Google Planilhas...`, '');
-        const res = await Hub.importers.pushRecordsToGoogleEndpoint(url, token, state.records);
+        const res = await Hub.importers.pushRecordsToGoogleEndpoint(url, token, state.records, gerId);
         state.settings = Hub.store.saveSettings({
           sheetsUrl: url,
           sheetsToken: token,
@@ -1020,6 +1277,7 @@
   /* ------------------------- Inicialização ------------------------- */
   async function init() {
     applyTheme(state.settings.theme || 'light');
+    renderPortal();
     bindEvents();
 
     if (location.protocol === 'https:' || location.protocol === 'http:') {
@@ -1040,7 +1298,14 @@
       showToast('Não foi possível acessar o armazenamento local. Iniciando vazio.', 'warn');
     }
 
-    renderAll();
+    // Só abre o painel automaticamente se já houver sessão ativa nesta aba (ex.: F5)
+    const savedSession = loadSession();
+    if (savedSession) {
+      await enterGerenciaSession(savedSession);
+    } else {
+      $('appShell').hidden = true;
+      $('portalScreen').hidden = false;
+    }
 
     if (
       'serviceWorker' in navigator &&

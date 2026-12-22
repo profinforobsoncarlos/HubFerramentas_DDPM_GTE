@@ -351,7 +351,7 @@
   }
 
   /* ------------------ Sincronização Google Sheets ------------------ */
-  async function syncFromGoogleEndpoint(rawUrl, token) {
+  async function syncFromGoogleEndpoint(rawUrl, token, gerencia) {
     const urlStr = String(rawUrl || '').trim();
     if (!urlStr) {
       throw new Error('Informe a URL do Google Apps Script (Web App) ou CSV publicado do Google Sheets.');
@@ -361,6 +361,10 @@
     if (token && !finalUrl.includes('token=')) {
       const sep = finalUrl.includes('?') ? '&' : '?';
       finalUrl = `${finalUrl}${sep}token=${encodeURIComponent(token.trim())}`;
+    }
+    if (gerencia && !finalUrl.includes('gerencia=')) {
+      const sep = finalUrl.includes('?') ? '&' : '?';
+      finalUrl = `${finalUrl}${sep}gerencia=${encodeURIComponent(String(gerencia).trim())}`;
     }
 
     const res = await fetch(finalUrl, { method: 'GET', mode: 'cors' });
@@ -395,7 +399,7 @@
     return result;
   }
 
-  async function pushRecordsToGoogleEndpoint(rawUrl, token, records) {
+  async function pushRecordsToGoogleEndpoint(rawUrl, token, records, gerencia) {
     const urlStr = String(rawUrl || '').trim();
     if (!urlStr) {
       throw new Error('Configure a URL do Web App (Google Apps Script) antes de enviar dados.');
@@ -407,6 +411,7 @@
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         token: String(token || '').trim(),
+        gerencia: gerencia ? String(gerencia).trim() : '',
         action: 'upsert_formacoes',
         records: safeRecords
       })
