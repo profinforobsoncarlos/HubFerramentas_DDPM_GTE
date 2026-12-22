@@ -290,10 +290,6 @@
     gap: 1rem;
   }
 
-  .mobile-menu-btn {
-    display: none;
-  }
-
   @media (max-width: 1080px) {
     .charts-grid,
     .rankings-grid {
@@ -324,10 +320,6 @@
       display: block;
     }
 
-    .mobile-menu-btn {
-      display: inline-flex;
-    }
-
     .topbar {
       padding: 0.85rem 1rem;
       flex-wrap: wrap;
@@ -352,6 +344,11 @@
       height: 42px;
       border-radius: 12px;
       box-shadow: var(--shadow-xs);
+    }
+
+    & .brand-info {
+      flex: 1;
+      min-width: 0;
     }
 
     & .brand-title {
@@ -1599,6 +1596,18 @@
 
   .hidden {
     display: none !important;
+  }
+
+  .mobile-menu-btn,
+  .sidebar-close-btn {
+    display: none;
+  }
+
+  @media (max-width: 900px) {
+    .mobile-menu-btn,
+    .sidebar-close-btn {
+      display: inline-flex;
+    }
   }
 
   .sr-only {

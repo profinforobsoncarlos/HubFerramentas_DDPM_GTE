@@ -683,7 +683,13 @@
     });
 
     $('btnMobileMenu').addEventListener('click', () => setSidebarOpen(true));
+    $('btnCloseSidebar').addEventListener('click', () => setSidebarOpen(false));
     $('sidebarBackdrop').addEventListener('click', () => setSidebarOpen(false));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.body.classList.contains('sidebar-open')) {
+        setSidebarOpen(false);
+      }
+    });
 
     // Filtros de período
     $('filterPeriodType').addEventListener('change', (e) => {
