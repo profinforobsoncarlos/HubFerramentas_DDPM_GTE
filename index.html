@@ -5,14 +5,50 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f766e" />
   <meta name="description" content="HUB de Ferramentas DDPM & GTE — Painel mensal de formações separando Formação Pedagógica (DDPM/GFC) e Tecnologia Educacional (GTE). 100% HTML/CSS/JS, sem PHP e em conformidade com a LGPD." />
-  <title>HUB DDPM &amp; GTE — Painel Mensal de Formações</title>
+  <title>HUB DDPM — Portal de Gestão por Gerência (GFC • GTE)</title>
   <link rel="icon" type="image/svg+xml" href="./assets/img/icon-hub.svg" />
   <link rel="stylesheet" href="./assets/css/styles.css" />
 </head>
 <body>
+  <!-- ========================= PORTAL INICIAL POR GERÊNCIA ========================= -->
+  <div class="portal-screen" id="portalScreen">
+    <header class="portal-header">
+      <div class="brand">
+        <img src="./assets/img/icon-hub.svg" alt="Logotipo HUB DDPM" class="brand-logo" />
+        <div class="brand-info">
+          <div class="brand-title">HUB DDPM</div>
+          <div class="brand-subtitle">Portal de Gestão por Gerência • Zero PHP</div>
+        </div>
+      </div>
+
+      <div class="portal-header-actions">
+        <span class="badge badge-ok">LGPD-by-Design</span>
+        <button type="button" class="btn btn-icon" id="btnPortalThemeToggle" aria-label="Alternar tema claro ou escuro" title="Alternar tema">
+          <svg id="portalThemeIconSun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <svg id="portalThemeIconMoon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="portal-main">
+      <section class="portal-hero">
+        <span class="badge badge-hub" style="width:fit-content;">Acesso protegido por gerência</span>
+        <h1>Selecione a sua Gerência</h1>
+        <p>Os painéis permanecem fechados por segurança. Escolha a gerência abaixo e faça a conexão credenciada (Google Planilhas) ou entre em modo local para abrir os indicadores correspondentes.</p>
+      </section>
+
+      <section class="gerencias-grid" id="gerenciasGrid" aria-label="Gerências disponíveis"></section>
+    </main>
+
+    <footer class="portal-footer">
+      <span>Conformidade LGPD (Art. 12): apenas indicadores estatísticos agregados e hashes anônimos são exibidos nos painéis.</span>
+      <button type="button" class="btn btn-sm btn-ghost" id="btnPortalLgpdInfo">Sobre Acesso &amp; LGPD</button>
+    </footer>
+  </div>
+
   <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
 
-  <div class="app-shell">
+  <div class="app-shell" id="appShell" hidden>
     <!-- ========================= SIDEBAR ========================= -->
     <aside class="sidebar" id="sidebar" aria-label="Navegação do HUB DDPM e GTE">
       <div class="brand">
@@ -38,8 +74,8 @@
         <button type="button" class="nav-item nav-ddpm" data-view-btn="ddpm_pedagogica" aria-pressed="false">
           <span class="nav-dot dot-ddpm" aria-hidden="true"></span>
           <span class="nav-text">
-            <span>DDPM • Pedagógica</span>
-            <span class="nav-sub">GFC e demais equipes</span>
+            <span>GFC • Formação Pedagógica</span>
+            <span class="nav-sub">Equipes pedagógicas DDPM</span>
           </span>
           <span class="nav-count" id="navCountDdpm">0</span>
         </button>
@@ -85,6 +121,14 @@
           <span class="nav-text">
             <span>Acesso &amp; LGPD</span>
             <span class="nav-sub">Credenciamento Google e regras</span>
+          </span>
+        </button>
+
+        <button type="button" class="nav-item" id="btnNavExitPortal">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span class="nav-text">
+            <span>Trocar Gerência / Sair</span>
+            <span class="nav-sub">Bloquear painel e voltar</span>
           </span>
         </button>
       </div>
@@ -134,6 +178,9 @@
         </div>
 
         <div class="topbar-actions">
+          <button type="button" class="btn btn-sm" id="btnExitToPortal" title="Bloquear este painel e voltar ao portal das gerências">
+            ← Trocar Gerência
+          </button>
           <span class="badge" id="accessModeBadge">Modo Local</span>
           <button type="button" class="btn btn-sm" id="btnInstallPwa" hidden>
             Instalar no Windows
@@ -173,7 +220,7 @@
             </button>
             <button type="button" class="tab-ddpm" data-view-btn="ddpm_pedagogica" aria-pressed="false">
               <span class="nav-dot dot-ddpm"></span>
-              DDPM • Pedagógica (GFC e Equipes)
+              GFC • Formação Pedagógica
             </button>
             <button type="button" class="tab-gte" data-view-btn="gte_te" aria-pressed="false">
               <span class="nav-dot dot-gte"></span>
@@ -676,6 +723,65 @@
     <div class="modal-footer">
       <button type="button" class="btn" data-close-dialog="modalSecurity">Fechar</button>
       <button type="button" class="btn btn-primary" id="btnSaveSecurityConfig">Salvar Identificação</button>
+    </div>
+  </dialog>
+
+  <!-- ========================= MODAL: PORTÃO DE ACESSO POR GERÊNCIA ========================= -->
+  <dialog class="modal" id="modalAccessGate" aria-labelledby="gateTitle">
+    <div class="modal-header">
+      <div>
+        <div style="margin-bottom:0.35rem;"><span class="badge badge-hub" id="gateBadge">GERÊNCIA</span></div>
+        <h3 id="gateTitle">Acesso ao Painel</h3>
+        <p id="gateSubtitle">Autentique para abrir os indicadores desta gerência.</p>
+      </div>
+      <button type="button" class="btn btn-icon btn-ghost" data-close-dialog="modalAccessGate" aria-label="Fechar janela">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="modal-tabs" role="tablist" aria-label="Forma de acesso">
+        <button type="button" role="tab" aria-selected="true" data-gate-tab="google">Acesso Credenciado (Google)</button>
+        <button type="button" role="tab" aria-selected="false" data-gate-tab="local">Modo Local (Offline / Testes)</button>
+      </div>
+
+      <div id="gatePanelGoogle">
+        <div class="callout" style="margin-bottom:0.75rem;">
+          <strong>Segurança real sem PHP:</strong>
+          <span>Informe a URL do Web App da planilha privada do Google Planilhas e o Token da sua gerência (configurado no Apps Script). O painel só é aberto se o Google confirmar as credenciais.</span>
+        </div>
+        <div class="form-grid">
+          <div class="field span-2">
+            <label for="gateEmail">E-mail institucional (identificação da sessão)</label>
+            <input id="gateEmail" class="input" type="email" placeholder="ex.: coordenacao.gfc@rede.edu.br" />
+          </div>
+          <div class="field span-2">
+            <label for="gateSheetsUrl">URL do Web App (Google Apps Script) *</label>
+            <input id="gateSheetsUrl" class="input" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+          </div>
+          <div class="field span-2">
+            <label for="gateSheetsToken">Token de acesso da gerência / equipe</label>
+            <input id="gateSheetsToken" class="input" type="password" placeholder="Chave configurada no Apps Script (se houver)" />
+          </div>
+        </div>
+      </div>
+
+      <div id="gatePanelLocal" class="hidden">
+        <div class="callout callout-warn" style="margin-bottom:0.75rem;">
+          <strong>Modo Local (sem conexão com Google Planilhas):</strong>
+          <span>Abre apenas os dados armazenados neste navegador (ou exemplos fictícios / backups <code>.sqlite</code> importados manualmente). Ideal para testes offline ou uso em computador único.</span>
+        </div>
+        <div class="field">
+          <label for="gateLocalUser">Seu nome ou setor (opcional — apenas identificação na sessão)</label>
+          <input id="gateLocalUser" class="input" type="text" placeholder="Ex.: Coordenação GFC ou Equipe GTE" />
+        </div>
+      </div>
+
+      <div id="gateFeedback" class="gate-feedback hidden" role="alert"></div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn" data-close-dialog="modalAccessGate">Cancelar</button>
+      <button type="button" class="btn btn-primary" id="btnGateConnectGoogle">Autenticar e Abrir Painel</button>
+      <button type="button" class="btn btn-primary hidden" id="btnGateEnterLocal">Entrar em Modo Local</button>
     </div>
   </dialog>
 

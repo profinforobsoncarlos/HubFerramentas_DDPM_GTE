@@ -453,7 +453,7 @@ function jsonResponse_(payload) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-function validarAcesso_(tokenFornecido) {
+function validarAcesso_(tokenFornecido, gerencia) {
   if (EMAILS_CREDENCIADOS.length > 0) {
     var activeEmail = String(Session.getActiveUser().getEmail() || '').toLowerCase().trim();
     var allowed = EMAILS_CREDENCIADOS.map(function (em) { return em.toLowerCase().trim(); });
@@ -462,9 +462,27 @@ function validarAcesso_(tokenFornecido) {
     }
   }
 
-  var scriptToken = PropertiesService.getScriptProperties().getProperty('HUB_TOKEN') || TOKEN_SECRETO_PADRAO;
-  if (scriptToken) {
-    if (String(tokenFornecido || '').trim() !== scriptToken) {
+  var props = PropertiesService.getScriptProperties();
+  var tokenGeral = props.getProperty('HUB_TOKEN') || TOKEN_SECRETO_PADRAO;
+  var provided = String(tokenFornecido || '').trim();
+  var gerKey = String(gerencia || '').toUpperCase().replace(/[^A-Z0-9_]/g, '');
+  var mapGerencia = {
+    GFC: 'HUB_TOKEN_GFC',
+    GTE: 'HUB_TOKEN_GTE',
+    DDPM_DIRECAO: 'HUB_TOKEN_DDPM',
+    DDPM: 'HUB_TOKEN_DDPM'
+  };
+  var tokenGerencia = mapGerencia[gerKey] ? props.getProperty(mapGerencia[gerKey]) : '';
+
+  if (tokenGerencia) {
+    if (provided !== tokenGerencia && (!tokenGeral || provided !== tokenGeral)) {
+      return { ok: false, error: 'Acesso negado: token inválido para a gerência ' + gerKey + '.' };
+    }
+    return { ok: true };
+  }
+
+  if (tokenGeral) {
+    if (provided !== tokenGeral) {
       return { ok: false, error: 'Acesso negado: token inválido ou ausente.' };
     }
   }
@@ -487,7 +505,8 @@ function formatDateIso_(value) {
 function doGet(e) {
   try {
     var token = (e && e.parameter && e.parameter.token) ? e.parameter.token : '';
-    var auth = validarAcesso_(token);
+    var gerencia = (e && e.parameter && e.parameter.gerencia) ? e.parameter.gerencia : '';
+    var auth = validarAcesso_(token, gerencia);
     if (!auth.ok) return jsonResponse_({ error: auth.error });
 
     var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -571,7 +590,7 @@ function doPost(e) {
     var rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
     var payload = JSON.parse(rawBody);
 
-    var auth = validarAcesso_(payload.token || (e && e.parameter && e.parameter.token));
+    var auth = validarAcesso_(payload.token || (e && e.parameter && e.parameter.token), payload.gerencia || (e && e.parameter && e.parameter.gerencia));
     if (!auth.ok) return jsonResponse_({ error: auth.error });
 
     var incoming = Array.isArray(payload.records)

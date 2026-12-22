@@ -28,9 +28,9 @@
   const AXIS_META = {
     ddpm_pedagogica: {
       id: 'ddpm_pedagogica',
-      label: 'DDPM • Formação Pedagógica',
-      shortLabel: 'DDPM Pedagógica',
-      description: 'GFC e demais equipes pedagógicas da Divisão de Desenvolvimento Profissional do Magistério',
+      label: 'GFC • Formação Pedagógica (DDPM)',
+      shortLabel: 'GFC Pedagógica',
+      description: 'Gerência de Formação Continuada e demais equipes pedagógicas da DDPM',
       teams: [
         'GFC — Gerência de Formação Continuada',
         'Educação Infantil',
@@ -56,6 +56,53 @@
       ]
     }
   };
+
+  const GERENCIAS = [
+    {
+      id: 'gfc',
+      sigla: 'GFC',
+      nome: 'Gerência de Formação Continuada',
+      subtitulo: 'Formação Pedagógica • Equipes DDPM',
+      descricao: 'Acompanhe formações pedagógicas, locais, formadores, perfis de público e frequência mensal ou por período.',
+      view: 'ddpm_pedagogica',
+      allowedViews: ['ddpm_pedagogica'],
+      themeClass: 'ger-gfc',
+      enabled: true
+    },
+    {
+      id: 'gte',
+      sigla: 'GTE',
+      nome: 'Gerência de Tecnologia Educacional',
+      subtitulo: 'Formação em TE • EFEX • STEAM & Cultura Digital',
+      descricao: 'Indicadores das oficinas de tecnologia educacional, cultura digital, robótica, IA e espaços maker.',
+      view: 'gte_te',
+      allowedViews: ['gte_te'],
+      themeClass: 'ger-gte',
+      enabled: true
+    },
+    {
+      id: 'ddpm_direcao',
+      sigla: 'DDPM',
+      nome: 'Direção DDPM — Visão Consolidada',
+      subtitulo: 'GFC + GTE + futuras gerências',
+      descricao: 'Painel executivo consolidado com comparativo entre GFC (Pedagógica) e GTE (Tecnologia Educacional).',
+      view: 'consolidado',
+      allowedViews: ['consolidado', 'ddpm_pedagogica', 'gte_te'],
+      themeClass: 'ger-ddpm',
+      enabled: true
+    },
+    {
+      id: 'outras',
+      sigla: 'EM BREVE',
+      nome: 'Outras Gerências da DDPM',
+      subtitulo: 'Expansão modular prevista',
+      descricao: 'Espaço reservado para incorporar novas gerências e núcleos da DDPM sem alterar a estrutura do HUB.',
+      view: null,
+      allowedViews: [],
+      themeClass: 'ger-future',
+      enabled: false
+    }
+  ];
 
   const ALLOWED_ORIGINS = [
     'manual',
@@ -488,6 +535,7 @@
     AUDIENCE_KEYS,
     AUDIENCE_META,
     AXIS_META,
+    GERENCIAS,
     ALLOWED_ORIGINS
   };
 

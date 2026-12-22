@@ -2,9 +2,18 @@
 
 Nova versão do Sistema de Gestão GTE, agora **HUB de Ferramentas e Gestão DDPM/GTE**, construído **100% em HTML5, CSS moderno e JavaScript puro (sem PHP)**, com conformidade nativa com a **LGPD**.
 
+## Entrada por Gerência (Portal com Trava de Acesso)
+O painel **não abre exposto diretamente**: ao acessar `index.html`, o usuário vê o **Portal por Gerência** com cards separados:
+- **GFC** — Gerência de Formação Continuada (Formação Pedagógica • Equipes DDPM)
+- **GTE** — Gerência de Tecnologia Educacional (TE / EFEX / STEAM & Cultura Digital)
+- **DDPM** — Direção DDPM (Visão Consolidada: GFC + GTE + futuras gerências)
+- **Em breve** — espaço reservado para outras gerências da DDPM
+
+Os dados e gráficos só são exibidos após autenticar/conectar na gerência escolhida (via **Google Planilhas credenciado** ou **Modo Local** para testes offline).
+
 ## Separação Institucional no Painel
-- **Visão Geral — DDPM (Consolidado):** soma das formações pedagógicas e de tecnologia educacional.
-- **DDPM • Formação Pedagógica (Verde Esmeralda):** GFC e demais equipes pedagógicas.
+- **Visão Geral — DDPM (Consolidado):** soma das formações da GFC/equipes pedagógicas e da GTE.
+- **GFC • Formação Pedagógica (Verde Esmeralda):** formações pedagógicas da DDPM.
 - **GTE • Tecnologia Educacional (Azul Tecnológico):** formações em TE (EFEX, STEAM/Maker, Cultura Digital/IA, Robótica).
 
 ## Recursos Principais
