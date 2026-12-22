@@ -1,0 +1,20 @@
+# Segurança & LGPD — nunca versionar credenciais, bancos ou planilhas com dados reais
+.env
+.env.*
+*.sql
+*.sqlite
+*.sqlite3
+*.db
+*.csv
+*.xlsx
+*.xls
+*.bak
+*.zip
+*.log
+backups/
+uploads/
+vendor/
+node_modules/
+.vscode/
+.DS_Store
+Thumbs.db
