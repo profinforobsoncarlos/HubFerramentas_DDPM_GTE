@@ -1,39 +1,47 @@
-# Esboço Inicial — HUB de Ferramentas de Gestão (DDPM & GTE)
+# Arquitetura — HUB de Ferramentas de Gestão (DDPM & GTE)
 
-> **Status:** Em concepção (rascunho inicial)  
+> **Status:** MVP do Painel Mensal de Formações implementado (Zero PHP)  
 > **Pasta do projeto:** `C:\DEV\HubFerramentas_DDPM_GTE`
 
 ---
 
-## 1. Propósito do Novo HUB
-Criar um **portal central de ferramentas práticas de gestão e produtividade** voltado especificamente para as equipes da **DDPM** e da **GTE**, com foco em:
-- Agilizar rotinas administrativas, pedagógicas e formativas sem depender de armazenamento de dados pessoais sensíveis de servidores externos (conformidade nativa com LGPD).
-- Interface moderna, rápida, responsiva (desktop + celular) e modular (cada ferramenta funciona como um card/módulo plugável).
+## 1. Propósito e Separação Institucional
+O **HUB DDPM & GTE** centraliza os indicadores mensais de formações respeitando a estrutura real das equipes:
+- **Visão Geral — DDPM (Consolidado):** soma todas as formações da divisão (**Formação Pedagógica + GTE**).
+- **DDPM • Formação Pedagógica (Verde Esmeralda):** **GFC** e demais equipes pedagógicas da DDPM (Educação Infantil, Ensino Fundamental, EJA/Inclusão, Gestão Escolar, etc.).
+- **GTE • Tecnologia Educacional (Azul Tecnológico):** **Gerência de Tecnologia Educacional** — formações específicas em TE (EFEX, STEAM/Maker, Cultura Digital/IA, Robótica e Recursos Digitais).
 
 ---
 
-## 2. Organização Modular Proposta
-
-### A. Eixo DDPM / GFC (`modulos/ddpm/`)
-*Espaço reservado para ferramentas específicas da DDPM e Formação Continuada:*
-- [ ] *(A definir com o usuário — ex.: gerador de relatórios executivos / apresentações a partir de planilhas locais, cronograma/planejamento de formações, calculadora de carga horária/frequência, modelos padronizados de ofícios/atas/pautas, etc.)*
-
-### B. Eixo GTE / EFEX / STEAM (`modulos/gte/`)
-*Espaço reservado para ferramentas específicas das equipes GTE:*
-- [ ] *(A definir com o usuário — ex.: gestão/agendamento de espaços e equipamentos EFEX, controle de estoque/filamentos Maker, gerador de QR Codes e cartazes A4/A5 para eventos e formações, checklist de visitas/oficinas, etc.)*
-
-### C. Ferramentas Compartilhadas (`modulos/compartilhado/`)
-*Utilitários úteis tanto para a DDPM quanto para a GTE:*
-- [ ] *(A definir com o usuário — ex.: gerador de QR Code em PNG/PDF, gerador de links e quadros de avisos, consolidador/validador de planilhas Excel no próprio navegador sem enviar dados ao servidor, gerador de certificados em PDF no navegador, etc.)*
+## 2. Decisões Técnicas Consolidadas
+1. **Stack Zero PHP:** 100% **HTML5 + CSS moderno (`@layer`, `oklch()`, nesting, Container Queries, `:has()`) + JavaScript puro**. Funciona abrindo `index.html` diretamente (`file://`) ou hospedado em HTTPS.
+2. **Distribuição Online e Instalável no Windows:**
+   - **PWA (Progressive Web App):** `manifest.webmanifest` + `sw.js` permitem instalar o HUB no Windows via Edge/Chrome (janela própria e ícone no Menu Iniciar, sem esbarrar em bloqueios de instalador `.exe`).
+   - **Instalador Windows nativo (opcional futuro):** a mesma base HTML/CSS/JS pode ser empacotada com **Tauri** (`.msi` / `.exe`).
+3. **Conformidade Nativa com a LGPD (Art. 12 — Dados Anonimizados):**
+   - Apenas dados estatísticos agregados são persistidos (`IndexedDB`/`localStorage`, `.sqlite`, Google Sheets consolidado): data/mês, eixo, equipe, título, local, formador/núcleo, carga horária e quantidades por perfil de público (`professores`, `pedagogos`, `gestores`, `tecnicos_adm`, `estudantes`, `comunidade_outros`).
+   - Nenhum dado pessoal de participante (nome, CPF, RG, matrícula, e-mail, telefone, assinatura) é armazenado.
+   - Listas de presença importadas são processadas **somente em memória**: o motor LGPD (`assets/js/lgpd.js`) conta os participantes por perfil e descarta imediatamente as colunas pessoais.
+   - Textos extraídos de Word/PDF passam por redação automática de CPF, e-mail, telefone e RG.
+4. **Backup SQLite no Navegador:**
+   - Via **sql.js (WebAssembly)** sob demanda, o sistema gera e restaura arquivos `.sqlite` reais contendo a tabela `formacoes` e a tabela de auditoria `metadados_lgpd` (`contem_dados_pessoais = 'NAO'`).
+   - Alternativas **100% offline**: exportação/importação em **CSV** e **JSON**.
+5. **Controle de Acesso para Pessoas Credenciadas:**
+   - Sem senhas fixas no JavaScript (inseguras em front-end estático).
+   - Integração preparada com **Google Sheets privado via Google Apps Script** ([GOOGLE_APPS_SCRIPT_SYNC.gs](./GOOGLE_APPS_SCRIPT_SYNC.gs)), com validação por e-mails credenciados / token e bloqueio preventivo de colunas LGPD.
 
 ---
 
-## 3. Decisões Técnicas a Definir
-1. **Arquitetura de execução:**
-   - Ferramentas **100% no navegador (Client-Side HTML/CSS/JS — zero dados trafegando em servidor particular)**, ou
-   - **Híbrido (PHP + banco leve apenas para configurações/recursos internos)**, ou
-   - **Pronto para deploy na infraestrutura oficial (SEMED/DGTI)**.
-2. **Identidade Visual:**
-   - Paleta unificada DDPM (Verde Esmeralda) + GTE (Azul Tecnológico) com tema claro/escuro.
-3. **Prioridade da Fase 1 (MVP):**
-   - Definir as 3 a 5 primeiras ferramentas que trazem maior ganho imediato para a equipe.
+## 3. Fontes de Alimentação Suportadas
+- Cadastro manual direto no painel (`+ Nova Formação`).
+- **Excel (`.xlsx` / `.xls`) e CSV / JSON** (planilha consolidada ou lista de presença com anonimização automática em memória).
+- **Google Sheets** (via Apps Script Web App ou CSV publicado).
+- **Word (`.docx`) e PDF (`.pdf` com texto selecionável)** para relatórios padronizados, com revisão humana antes de salvar.
+
+---
+
+## 4. Roadmap dos Próximos Módulos
+- [x] **Painel Mensal de Formações (DDPM Pedagógica vs. GTE TE + Consolidado)**
+- [ ] **Eixo DDPM (`modulos/ddpm/`):** gerador de relatórios executivos mensais e modelos padronizados de atas/pautas.
+- [ ] **Eixo GTE (`modulos/gte/`):** agendamento de espaços EFEX/Maker e controle de estoque/filamentos.
+- [ ] **Compartilhado (`modulos/compartilhado/`):** gerador de QR Codes e cartazes A4/A5 para formações e eventos.

@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light" data-view="consolidado">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="description" content="HUB de Ferramentas DDPM & GTE — Painel mensal de formações separando Formação Pedagógica (DDPM/GFC) e Tecnologia Educacional (GTE). 100% HTML/CSS/JS, sem PHP e em conformidade com a LGPD." />
+  <title>HUB DDPM &amp; GTE — Painel Mensal de Formações</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/img/icon-hub.svg" />
+  <link rel="stylesheet" href="./assets/css/styles.css" />
+</head>
+<body>
+  <div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- ========================= SIDEBAR ========================= -->
+    <aside class="sidebar" id="sidebar" aria-label="Navegação do HUB DDPM e GTE">
+      <div class="brand">
+        <img src="./assets/img/icon-hub.svg" alt="Logotipo HUB DDPM e GTE" class="brand-logo" />
+        <div>
+          <div class="brand-title">HUB DDPM &amp; GTE</div>
+          <div class="brand-subtitle">Gestão de Formações • Zero PHP</div>
+        </div>
+      </div>
+
+      <nav class="nav-group" aria-label="Painéis de Formação">
+        <div class="nav-group-label">Painel Mensal</div>
+        <button type="button" class="nav-item" data-view-btn="consolidado" aria-pressed="true">
+          <span class="nav-dot dot-hub" aria-hidden="true"></span>
+          <span class="nav-text">
+            <span>Visão Geral DDPM</span>
+            <span class="nav-sub">Consolidado: Pedagógica + GTE</span>
+          </span>
+          <span class="nav-count" id="navCountConsolidado">0</span>
+        </button>
+
+        <button type="button" class="nav-item nav-ddpm" data-view-btn="ddpm_pedagogica" aria-pressed="false">
+          <span class="nav-dot dot-ddpm" aria-hidden="true"></span>
+          <span class="nav-text">
+            <span>DDPM • Pedagógica</span>
+            <span class="nav-sub">GFC e demais equipes</span>
+          </span>
+          <span class="nav-count" id="navCountDdpm">0</span>
+        </button>
+
+        <button type="button" class="nav-item nav-gte" data-view-btn="gte_te" aria-pressed="false">
+          <span class="nav-dot dot-gte" aria-hidden="true"></span>
+          <span class="nav-text">
+            <span>GTE • Tec. Educacional</span>
+            <span class="nav-sub">Formação em TE / EFEX / STEAM</span>
+          </span>
+          <span class="nav-count" id="navCountGte">0</span>
+        </button>
+      </nav>
+
+      <div class="nav-group" role="region" aria-label="Operações e Dados">
+        <div class="nav-group-label">Alimentação &amp; Backup</div>
+        <button type="button" class="nav-item" id="btnNavNew">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg>
+          <span class="nav-text">
+            <span>Nova Formação</span>
+            <span class="nav-sub">Lançamento rápido agregado</span>
+          </span>
+        </button>
+
+        <button type="button" class="nav-item" id="btnNavImport">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span class="nav-text">
+            <span>Importar / Sincronizar</span>
+            <span class="nav-sub">Excel, CSV, Sheets, Word, PDF</span>
+          </span>
+        </button>
+
+        <button type="button" class="nav-item" id="btnNavBackup">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+          <span class="nav-text">
+            <span>Backup SQLite</span>
+            <span class="nav-sub">Exportar / restaurar .sqlite</span>
+          </span>
+        </button>
+
+        <button type="button" class="nav-item" id="btnNavSecurity">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span class="nav-text">
+            <span>Acesso &amp; LGPD</span>
+            <span class="nav-sub">Credenciamento Google e regras</span>
+          </span>
+        </button>
+      </div>
+
+      <div class="nav-group" role="region" aria-label="Futuros Módulos">
+        <div class="nav-group-label">Roadmap do HUB</div>
+        <div class="nav-item is-future">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          <span class="nav-text">
+            <span>QR Codes &amp; Cartazes</span>
+            <span class="nav-sub">Em breve (compartilhado)</span>
+          </span>
+        </div>
+        <div class="nav-item is-future">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span class="nav-text">
+            <span>Agendamento EFEX / Maker</span>
+            <span class="nav-sub">Em breve (módulo GTE)</span>
+          </span>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <strong>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          LGPD-by-Design Ativo
+        </strong>
+        <span>Apenas dados estatísticos agregados são salvos localmente ou no backup SQLite. Zero nomes, CPFs ou e-mails de participantes.</span>
+        <span class="text-muted" id="storageEngineLabel">Armazenamento: inicializando...</span>
+      </div>
+    </aside>
+
+    <!-- ========================= CONTEÚDO PRINCIPAL ========================= -->
+    <div class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="btn btn-icon mobile-menu-btn" id="btnMobileMenu" aria-label="Abrir menu lateral">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div class="topbar-titles">
+            <h1>
+              <span id="pageTitle">Visão Geral — DDPM (Consolidado)</span>
+              <span class="badge badge-ok" id="lgpdStatusBadge">LGPD OK • 0 dados pessoais</span>
+            </h1>
+            <p id="pageSubtitle">Soma institucional das formações pedagógicas (GFC e equipes DDPM) com as formações de Tecnologia Educacional (GTE).</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <span class="badge" id="accessModeBadge">Modo Local</span>
+          <button type="button" class="btn btn-sm" id="btnInstallPwa" hidden>
+            Instalar no Windows
+          </button>
+          <button type="button" class="btn btn-sm" id="btnPrintReport" title="Imprimir ou salvar relatório mensal em PDF">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            PDF Mensal
+          </button>
+          <button type="button" class="btn btn-icon" id="btnThemeToggle" aria-label="Alternar tema claro ou escuro" title="Alternar tema">
+            <svg id="themeIconSun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            <svg id="themeIconMoon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" id="btnTopNew">
+            + Nova Formação
+          </button>
+        </div>
+      </header>
+
+      <main class="dashboard-body">
+        <!-- Aviso de dados demonstrativos -->
+        <div class="demo-banner hidden" id="demoBanner" role="status">
+          <span>
+            <strong>Base demonstrativa ativa:</strong> exibindo registros fictícios para validação do painel DDPM (Pedagógica) e GTE (TE). Nenhum dado real ou pessoal está armazenado.
+          </span>
+          <div class="demo-banner-actions">
+            <button type="button" class="btn btn-sm" id="btnDemoImport">Importar minha planilha</button>
+            <button type="button" class="btn btn-sm btn-danger" id="btnClearDemo">Limpar exemplos e começar do zero</button>
+          </div>
+        </div>
+
+        <!-- Tabs rápidas de separação DDPM vs GTE -->
+        <div class="view-tabs">
+          <div class="segmented" role="group" aria-label="Alternar visão entre DDPM Geral, Formação Pedagógica e GTE">
+            <button type="button" data-view-btn="consolidado" aria-pressed="true">
+              <span class="nav-dot dot-hub"></span>
+              DDPM Geral (Tudo)
+            </button>
+            <button type="button" class="tab-ddpm" data-view-btn="ddpm_pedagogica" aria-pressed="false">
+              <span class="nav-dot dot-ddpm"></span>
+              DDPM • Pedagógica (GFC e Equipes)
+            </button>
+            <button type="button" class="tab-gte" data-view-btn="gte_te" aria-pressed="false">
+              <span class="nav-dot dot-gte"></span>
+              GTE • Tecnologia Educacional
+            </button>
+          </div>
+          <div class="text-small text-muted" id="periodSummaryLabel">Exibindo todos os meses</div>
+        </div>
+
+        <!-- Barra de filtros -->
+        <section class="filter-bar" aria-label="Filtros do painel">
+          <div class="filter-field">
+            <label for="filterPeriodType">Período</label>
+            <select id="filterPeriodType" class="select">
+              <option value="todos">Todos os períodos</option>
+              <option value="mensal">Mensal</option>
+              <option value="bimestral">Bimestral</option>
+              <option value="trimestral">Trimestral</option>
+              <option value="semestral">Semestral</option>
+              <option value="anual">Anual</option>
+              <option value="personalizado">Datas personalizadas</option>
+            </select>
+          </div>
+          <div class="filter-field hidden" id="filterYearWrap">
+            <label for="filterYear">Ano</label>
+            <select id="filterYear" class="select"></select>
+          </div>
+          <div class="filter-field hidden" id="filterSubWrap">
+            <label for="filterSub" id="filterSubLabel">Mês</label>
+            <select id="filterSub" class="select"></select>
+          </div>
+          <div class="filter-field hidden" id="filterStartWrap">
+            <label for="filterStartDate">Data Início</label>
+            <input id="filterStartDate" class="input" type="date" />
+          </div>
+          <div class="filter-field hidden" id="filterEndWrap">
+            <label for="filterEndDate">Data Fim</label>
+            <input id="filterEndDate" class="input" type="date" />
+          </div>
+          <div class="filter-field">
+            <label for="filterTeam">Equipe / Frente</label>
+            <select id="filterTeam" class="select">
+              <option value="todas">Todas as equipes</option>
+            </select>
+          </div>
+          <div class="filter-field filter-search">
+            <label for="filterSearch">Buscar formação, local ou formador</label>
+            <input id="filterSearch" class="input" type="search" placeholder="Ex.: EFEX, Alfabetização, Auditório..." />
+          </div>
+          <button type="button" class="btn btn-sm" id="btnResetFilters">Limpar filtros</button>
+        </section>
+
+        <!-- KPIs -->
+        <section class="kpi-container" aria-label="Indicadores principais">
+          <div class="kpi-grid">
+            <article class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Total de Formações</span>
+                <span class="kpi-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                </span>
+              </div>
+              <div class="kpi-value" id="kpiFormacoes">0</div>
+              <div class="kpi-meta" id="kpiFormacoesMeta">0 h acumuladas</div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Participações / Cursistas</span>
+                <span class="kpi-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                </span>
+              </div>
+              <div class="kpi-value" id="kpiParticipantes">0</div>
+              <div class="kpi-meta" id="kpiParticipantesMeta">Média de 0 por formação</div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Taxa de Frequência</span>
+                <span class="kpi-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+              </div>
+              <div class="kpi-value" id="kpiFrequencia">—</div>
+              <div class="kpi-meta" id="kpiFrequenciaMeta">Presentes / Inscritos</div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Locais / Formadores</span>
+                <span class="kpi-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                </span>
+              </div>
+              <div class="kpi-value" id="kpiLocais">0</div>
+              <div class="kpi-meta" id="kpiLocaisMeta">0 formador(es) • 0 equipe(s)</div>
+            </article>
+          </div>
+        </section>
+
+        <!-- Comparativo exclusivo da visão consolidada -->
+        <section class="card axis-compare-card" id="axisCompareSection" aria-label="Comparativo DDPM Pedagógica e GTE"></section>
+
+        <!-- Gráficos: Evolução Mensal + Tipo de Público -->
+        <section class="charts-grid" aria-label="Gráficos analíticos">
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2>Evolução Mensal de Participantes</h2>
+                <p id="monthlyChartSubtitle">Acompanhamento mês a mês comparando DDPM Pedagógica e GTE (TE).</p>
+              </div>
+              <div class="chart-legend" id="monthlyChartLegend">
+                <span><i class="nav-dot dot-ddpm"></i>DDPM Pedagógica</span>
+                <span><i class="nav-dot dot-gte"></i>GTE (TE)</span>
+              </div>
+            </div>
+            <div id="monthlyChartContainer"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2>Perfil dos Participantes</h2>
+                <p>Que tipo de público participou das formações no período.</p>
+              </div>
+            </div>
+            <div id="audienceChartContainer"></div>
+          </article>
+        </section>
+
+        <!-- Rankings: Onde foi + Quem realizou -->
+        <section class="rankings-grid" aria-label="Rankings de locais e formadores">
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2>Onde foram realizadas (Locais)</h2>
+                <p>Distribuição de participantes e encontros por espaço ou escola.</p>
+              </div>
+            </div>
+            <div id="placesRankingContainer"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2>Quem realizou (Formadores / Equipes)</h2>
+                <p>Frentes e formadores responsáveis pelas ações formativas.</p>
+              </div>
+            </div>
+            <div id="trainersRankingContainer"></div>
+          </article>
+        </section>
+
+        <!-- Tabela detalhada agregada -->
+        <section class="card" aria-label="Registros de formações">
+          <div class="card-header">
+            <div>
+              <h2>Formações Registradas no Período</h2>
+              <p>Todos os registros abaixo contêm apenas dados institucionais e quantitativos agregados (sem dados pessoais de participantes).</p>
+            </div>
+            <div class="row-actions">
+              <button type="button" class="btn btn-sm" id="btnTableImport">Importar Planilha</button>
+              <button type="button" class="btn btn-sm" id="btnTableExportCsv">Exportar CSV</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Data / Mês</th>
+                  <th>Eixo &amp; Equipe</th>
+                  <th>Formação</th>
+                  <th>Local</th>
+                  <th>Quem Realizou</th>
+                  <th>Perfil do Público</th>
+                  <th class="num-col">Total</th>
+                  <th class="col-actions">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="formationsTableBody"></tbody>
+            </table>
+          </div>
+          <div id="tableEmptyState" class="empty-state hidden">
+            <strong>Nenhuma formação encontrada para este filtro.</strong>
+            <span>Ajuste os filtros acima, clique em "+ Nova Formação" ou importe uma planilha Excel/CSV.</span>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ========================= MODAL: CADASTRAR / EDITAR FORMAÇÃO ========================= -->
+  <dialog class="modal" id="modalFormation" aria-labelledby="modalFormationTitle">
+    <form id="formFormation" novalidate>
+      <div class="modal-header">
+        <div>
+          <h3 id="modalFormationTitle">Nova Formação</h3>
+          <p>Informe apenas dados institucionais e totais por perfil (LGPD: não informe nomes/CPFs de participantes).</p>
+        </div>
+        <button type="button" class="btn btn-icon btn-ghost" data-close-dialog="modalFormation" aria-label="Fechar janela">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <input type="hidden" id="fId" />
+        <input type="hidden" id="fOrigem" value="manual" />
+
+        <div class="field">
+          <label>Eixo Institucional *</label>
+          <div class="axis-radio-group">
+            <label class="axis-radio opt-ddpm">
+              <input type="radio" name="fEixo" value="ddpm_pedagogica" checked />
+              <div>
+                <strong>DDPM • Formação Pedagógica</strong>
+                <span>GFC e demais equipes pedagógicas</span>
+              </div>
+            </label>
+            <label class="axis-radio opt-gte">
+              <input type="radio" name="fEixo" value="gte_te" />
+              <div>
+                <strong>GTE • Tecnologia Educacional</strong>
+                <span>Formação em TE, EFEX, STEAM, Cultura Digital</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field span-2">
+            <label for="fTitulo">Título / Tema da Formação *</label>
+            <input id="fTitulo" class="input" type="text" required placeholder="Ex.: Oficina de Cultura Digital e IA na Educação" />
+          </div>
+
+          <div class="field">
+            <label for="fEquipe">Equipe / Frente Responsável *</label>
+            <input id="fEquipe" class="input" list="teamSuggestionsList" required placeholder="Ex.: GFC ou GTE / EFEX" />
+            <datalist id="teamSuggestionsList"></datalist>
+          </div>
+
+          <div class="field">
+            <label for="fFormador">Quem fez a formação (Formador / Núcleo) *</label>
+            <input id="fFormador" class="input" type="text" required placeholder="Ex.: Equipe GTE — Frente STEAM" />
+          </div>
+
+          <div class="field">
+            <label for="fLocal">Local (Escola / EFEX / Auditório) *</label>
+            <input id="fLocal" class="input" type="text" required placeholder="Ex.: EFEX Centro" />
+          </div>
+
+          <div class="form-grid-meta">
+            <div class="field">
+              <label for="fData">Data da Formação *</label>
+              <input id="fData" class="input" type="date" required />
+            </div>
+            <div class="field">
+              <label for="fCarga">Carga (h)</label>
+              <input id="fCarga" class="input" type="number" min="0" step="0.5" value="4" />
+            </div>
+            <div class="field">
+              <label for="fInscritos">Inscritos</label>
+              <input id="fInscritos" class="input" type="number" min="0" step="1" value="0" placeholder="Opcional" />
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Quantitativo por Tipo de Participante (somatório automático)</label>
+          <div class="audience-grid">
+            <div class="field">
+              <label for="pProfessores">Professores</label>
+              <input id="pProfessores" class="input audience-input" type="number" min="0" step="1" value="0" />
+            </div>
+            <div class="field">
+              <label for="pPedagogos">Pedagogos / Coord.</label>
+              <input id="pPedagogos" class="input audience-input" type="number" min="0" step="1" value="0" />
+            </div>
+            <div class="field">
+              <label for="pGestores">Gestores / Diretores</label>
+              <input id="pGestores" class="input audience-input" type="number" min="0" step="1" value="0" />
+            </div>
+            <div class="field">
+              <label for="pTecnicos">Técnicos / Adm.</label>
+              <input id="pTecnicos" class="input audience-input" type="number" min="0" step="1" value="0" />
+            </div>
+            <div class="field">
+              <label for="pEstudantes">Estudantes</label>
+              <input id="pEstudantes" class="input audience-input" type="number" min="0" step="1" value="0" />
+            </div>
+            <div class="field">
+              <label for="pOutros">Comunidade / Outros</label>
+              <input id="pOutros" class="input audience-input" type="number" min="0" step="1" value="0" />
+            </div>
+          </div>
+          <div class="total-pill">
+            <span>Total de presentes nesta formação</span>
+            <span id="fTotalPreview">0 <small id="fFreqPreview" style="font-weight:600;opacity:0.85;"></small></span>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="fObs">Observações institucionais (opcional)</label>
+          <textarea id="fObs" class="textarea" placeholder="Notas breves sem dados pessoais (ex.: turno, parceria institucional)."></textarea>
+          <span class="hint">Qualquer CPF, e-mail ou telefone digitado acidentalmente será removido automaticamente ao salvar.</span>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn" data-close-dialog="modalFormation">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="btnSaveFormation">Salvar Formação</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ========================= MODAL: IMPORTAR / SINCRONIZAR ========================= -->
+  <dialog class="modal modal-wide" id="modalImport" aria-labelledby="modalImportTitle">
+    <div class="modal-header">
+      <div>
+        <h3 id="modalImportTitle">Importar &amp; Sincronizar Dados</h3>
+        <p>Processamento 100% no navegador com bloqueio e anonimização automática de dados pessoais (LGPD).</p>
+      </div>
+      <button type="button" class="btn btn-icon btn-ghost" data-close-dialog="modalImport" aria-label="Fechar janela">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="modal-tabs" role="tablist" aria-label="Fontes de dados">
+        <button type="button" role="tab" aria-selected="true" data-import-tab="sheet">Excel / CSV / JSON</button>
+        <button type="button" role="tab" aria-selected="false" data-import-tab="gsheets">Google Sheets (Sync)</button>
+        <button type="button" role="tab" aria-selected="false" data-import-tab="doc">Word (.docx) / PDF</button>
+      </div>
+
+      <!-- Aba Excel / CSV -->
+      <div id="tabPanelSheet" class="tab-panel">
+        <div class="dropzone" id="sheetDropzone">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <p><strong>Selecione uma planilha Excel (.xlsx/.xls), CSV ou JSON</strong></p>
+          <small>Aceita planilha consolidada de formações OU lista de presença (nomes/CPFs são descartados em memória e apenas os totais por perfil são mantidos).</small>
+          <div class="row-actions" style="margin-top:0.3rem;flex-wrap:wrap;justify-content:center;">
+            <label class="btn btn-primary btn-sm" for="inputSheetFile">Escolher arquivo</label>
+            <input id="inputSheetFile" type="file" accept=".xlsx,.xls,.csv,.tsv,.json" class="sr-only" />
+            <button type="button" class="btn btn-sm" id="btnDownloadTemplate">Baixar planilha modelo (.csv)</button>
+          </div>
+        </div>
+        <p class="text-small text-muted" style="margin-top:0.55rem;">Nota: CSV e JSON funcionam 100% offline. Arquivos Excel (<code>.xlsx</code>/<code>.xls</code>) carregam o leitor SheetJS sob demanda quando há internet.</p>
+      </div>
+
+      <!-- Aba Google Sheets -->
+      <div id="tabPanelGsheets" class="tab-panel hidden">
+        <div class="callout">
+          <strong>Base Central Única no Google Planilhas (3 abas automáticas):</strong>
+          <span>Siga o passo a passo em <code>documentos/GUIA_GOOGLE_PLANILHAS_E_APPS_SCRIPT.md</code> usando o script <code>documentos/GOOGLE_APPS_SCRIPT_SYNC.gs</code>. Ele cria as abas <code>Formacoes</code>, <code>Frequencia_Lista</code> e <code>Consulta_Cursista</code> com 1 clique, protege dados pessoais (LGPD) e calcula hashes anônimos para contar cursistas únicos em qualquer período.</span>
+        </div>
+        <div class="form-grid" style="margin-top:0.75rem;">
+          <div class="field span-2">
+            <label for="gsheetsUrl">URL do Web App (Google Apps Script) ou CSV publicado</label>
+            <input id="gsheetsUrl" class="input" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+          </div>
+          <div class="field span-2">
+            <label for="gsheetsToken">Token / Chave da equipe (opcional, configurado no menu do Apps Script)</label>
+            <input id="gsheetsToken" class="input" type="password" placeholder="Deixe em branco se não usar token" />
+          </div>
+          <div class="field span-2">
+            <label style="display:flex;align-items:center;gap:0.5rem;font-weight:500;cursor:pointer;">
+              <input id="gsheetsAutoPush" type="checkbox" />
+              <span>Enviar automaticamente novas formações cadastradas no HUB para o Google Planilhas</span>
+            </label>
+          </div>
+        </div>
+        <div class="row-actions" style="margin-top:0.75rem;flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-sm" id="btnSyncGoogleNow">Puxar do Google Planilhas</button>
+          <button type="button" class="btn btn-sm" id="btnPushGoogleNow">Enviar base local para a planilha</button>
+          <button type="button" class="btn btn-sm" id="btnSaveGoogleConfig">Salvar configuração</button>
+        </div>
+      </div>
+
+      <!-- Aba Word / PDF -->
+      <div id="tabPanelDoc" class="tab-panel hidden">
+        <div class="dropzone">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+          <p><strong>Selecione um documento Word (.docx), PDF ou texto (.txt)</strong></p>
+          <small>Recomendado para relatórios/atas padronizados (ex.: campos "Eixo:", "Equipe:", "Título:", "Local:", "Formador:", "Professores:"). CPFs, e-mails e telefones são mascarados automaticamente.</small>
+          <div class="row-actions" style="margin-top:0.3rem;">
+            <label class="btn btn-primary btn-sm" for="inputDocFile">Escolher documento</label>
+            <input id="inputDocFile" type="file" accept=".docx,.pdf,.txt" class="sr-only" />
+          </div>
+        </div>
+        <p class="text-small text-muted" style="margin-top:0.55rem;">PDFs escaneados como imagem não possuem texto selecionável. Nesses casos, prefira o modelo CSV/Excel.</p>
+      </div>
+
+      <!-- Área de prévia e auditoria LGPD -->
+      <div id="importPreviewArea" class="hidden"></div>
+    </div>
+
+    <div class="modal-footer">
+      <div class="row-actions" id="importModeWrap" style="margin-right:auto;display:none;">
+        <label for="importMergeMode" class="text-small text-muted">Ao importar:</label>
+        <select id="importMergeMode" class="select" style="width:auto;padding:0.32rem 0.6rem;">
+          <option value="merge">Mesclar com dados atuais</option>
+          <option value="replace">Substituir base local</option>
+        </select>
+      </div>
+      <button type="button" class="btn" data-close-dialog="modalImport">Fechar</button>
+      <button type="button" class="btn btn-primary hidden" id="btnConfirmImport">Confirmar Importação</button>
+    </div>
+  </dialog>
+
+  <!-- ========================= MODAL: BACKUP SQLITE ========================= -->
+  <dialog class="modal" id="modalBackup" aria-labelledby="modalBackupTitle">
+    <div class="modal-header">
+      <div>
+        <h3 id="modalBackupTitle">Backup SQLite &amp; Exportações</h3>
+        <p>Gere backups portáteis em <code>.sqlite</code> direto no navegador — contendo somente totais estatísticos (Art. 12 LGPD).</p>
+      </div>
+      <button type="button" class="btn btn-icon btn-ghost" data-close-dialog="modalBackup" aria-label="Fechar janela">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="callout callout-ok">
+        <strong>Backup SQLite compromete a LGPD?</strong>
+        <span><strong>Não</strong>, porque este sistema grava no arquivo <code>.sqlite</code> apenas dados agregados (tema, local, formador/equipe, mês e quantidades por perfil). Nenhum nome, CPF, matrícula ou e-mail de participante entra no banco.</span>
+      </div>
+
+      <div class="action-tiles">
+        <div class="action-tile">
+          <h4>Exportar Backup SQLite (.sqlite)</h4>
+          <p>Cria um banco SQLite real via WebAssembly com a tabela <code>formacoes</code> e o selo de auditoria <code>metadados_lgpd</code>.</p>
+          <button type="button" class="btn btn-primary btn-sm" id="btnExportSqlite">Baixar arquivo .sqlite</button>
+        </div>
+
+        <div class="action-tile">
+          <h4>Restaurar Backup SQLite (.sqlite)</h4>
+          <p>Carrega um arquivo <code>.sqlite</code> gerado anteriormente pelo HUB e valida todas as colunas contra dados pessoais.</p>
+          <label class="btn btn-sm" for="inputRestoreSqlite">Selecionar .sqlite</label>
+          <input id="inputRestoreSqlite" type="file" accept=".sqlite,.sqlite3,.db" class="sr-only" />
+        </div>
+
+        <div class="action-tile">
+          <h4>Exportar Planilha CSV</h4>
+          <p>Arquivo compatível com Excel e Google Sheets (UTF-8 com ponto-e-vírgula), pronto para relatórios mensais.</p>
+          <button type="button" class="btn btn-sm" id="btnExportCsvModal">Baixar .csv</button>
+        </div>
+
+        <div class="action-tile">
+          <h4>Exportar Backup JSON (Offline)</h4>
+          <p>Alternativa 100% offline que não depende de internet para carregar o motor WebAssembly do SQLite.</p>
+          <button type="button" class="btn btn-sm" id="btnExportJson">Baixar .json</button>
+        </div>
+      </div>
+
+      <div class="callout">
+        <strong>Gerenciamento da Base Local</strong>
+        <div class="row-actions" style="margin-top:0.35rem;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" id="btnLoadDemoData">Carregar dados demonstrativos</button>
+          <button type="button" class="btn btn-sm btn-danger" id="btnWipeAllData">Zerar base local</button>
+        </div>
+        <span class="text-small text-muted" id="backupStatusText" style="margin-top:0.25rem;"></span>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn" data-close-dialog="modalBackup">Fechar</button>
+    </div>
+  </dialog>
+
+  <!-- ========================= MODAL: ACESSO CREDENCIADO & LGPD ========================= -->
+  <dialog class="modal" id="modalSecurity" aria-labelledby="modalSecurityTitle">
+    <div class="modal-header">
+      <div>
+        <h3 id="modalSecurityTitle">Acesso Credenciado &amp; Conformidade LGPD</h3>
+        <p>Como compartilhar com segurança sem PHP e como instalar como aplicativo no Windows.</p>
+      </div>
+      <button type="button" class="btn btn-icon btn-ghost" data-close-dialog="modalSecurity" aria-label="Fechar janela">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <div class="callout callout-warn">
+        <strong>Por que não existe senha fixa no código JavaScript?</strong>
+        <span>Em aplicações sem PHP/backend, qualquer senha escondida no JS pode ser lida abrindo o código no navegador. O controle real de pessoas credenciadas deve ser feito pela <strong>conta Google / planilha privada no Google Sheets</strong> (via Apps Script) ou por um provedor como Supabase/Firebase.</span>
+      </div>
+
+      <div>
+        <h4 style="font-size:0.88rem;margin-bottom:0.45rem;">Checklist Automático de Conformidade LGPD (Art. 12)</h4>
+        <ul class="checklist" id="lgpdChecklist"></ul>
+      </div>
+
+      <div class="callout">
+        <strong>Publicar Online &amp; Instalar no Windows (PWA)</strong>
+        <span>1. Publique esta pasta em HTTPS (GitHub Pages, Cloudflare Pages ou servidor institucional).</span>
+        <span>2. No Edge ou Chrome, clique em <em>Instalar aplicativo</em> na barra de endereços — o HUB abre em janela própria com ícone no Menu Iniciar, sem precisar instalar <code>.exe</code>.</span>
+        <span>3. Caso futuramente exija instalador tradicional <code>.msi</code>/<code>.exe</code>, esta mesma base HTML/CSS/JS pode ser empacotada com <strong>Tauri</strong>.</span>
+      </div>
+
+      <div class="field">
+        <label for="cfgEmailHint">E-mail institucional / Conta credenciada (apenas identificação local)</label>
+        <input id="cfgEmailHint" class="input" type="email" placeholder="ex.: equipe.ddpm@rede.edu.br" />
+        <span class="hint">Salvo somente neste computador para identificar o perfil da sessão.</span>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn" data-close-dialog="modalSecurity">Fechar</button>
+      <button type="button" class="btn btn-primary" id="btnSaveSecurityConfig">Salvar Identificação</button>
+    </div>
+  </dialog>
+
+  <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Scripts carregados em ordem sem ES Modules (100% compatível com file://) -->
+  <script src="./assets/js/lgpd.js" defer></script>
+  <script src="./assets/js/store.js" defer></script>
+  <script src="./assets/js/charts.js" defer></script>
+  <script src="./assets/js/sqlite-backup.js" defer></script>
+  <script src="./assets/js/importers.js" defer></script>
+  <script src="./assets/js/app.js" defer></script>
+</body>
+</html>
