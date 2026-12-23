@@ -1,9 +1,12 @@
 /* Service Worker — HUB DDPM & GTE (Offline-first para shell estático) */
-const CACHE_NAME = 'hub-ddpm-gte-v2';
+const CACHE_NAME = 'hub-ddpm-gte-v3';
 const SHELL_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './assets/img/DDPM.png',
+  './assets/img/GFC.png',
+  './assets/img/logo_gte.png',
   './assets/img/icon-hub.svg',
   './assets/css/styles.css',
   './assets/js/config.js',

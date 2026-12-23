@@ -3,90 +3,43 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0f766e" />
+  <meta name="theme-color" content="#D65A2B" />
   <meta name="description" content="HUB de Ferramentas DDPM & GTE — Painel mensal de formações separando Formação Pedagógica (DDPM/GFC) e Tecnologia Educacional (GTE). 100% HTML/CSS/JS, sem PHP e em conformidade com a LGPD." />
   <title>HUB DDPM — Painel de Formações &amp; Agenda Inteligente</title>
-  <link rel="icon" type="image/svg+xml" href="./assets/img/icon-hub.svg" />
+  <link rel="icon" type="image/png" href="./assets/img/DDPM.png" />
   <link rel="stylesheet" href="./assets/css/styles.css" />
 </head>
 <body>
-  <!-- ========================= TELA DE LOGIN (E-MAIL E SENHA) ========================= -->
+  <!-- ========================= LOGIN CENTRALIZADO EXECUTIVO ========================= -->
   <div class="login-screen" id="loginScreen">
     <header class="login-topbar">
-      <div class="brand">
-        <img src="./assets/img/icon-hub.svg" alt="Logotipo HUB DDPM" class="brand-logo" />
-        <div class="brand-info">
-          <div class="brand-title">HUB DDPM</div>
-          <div class="brand-subtitle">GFC • GTE • Agenda Inteligente</div>
-        </div>
-      </div>
-
-      <div class="portal-header-actions">
-        <span class="badge badge-ok">LGPD-by-Design</span>
-        <button type="button" class="theme-pill" id="btnLoginThemeToggle" aria-label="Alternar tema claro ou escuro">
-          <svg id="loginThemeIconSun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-          <svg id="loginThemeIconMoon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-          <span id="loginThemeLabel">Escuro</span>
-        </button>
-      </div>
+      <span class="badge badge-ok">LGPD-by-Design</span>
+      <button type="button" class="theme-pill" id="btnLoginThemeToggle" aria-label="Alternar tema claro ou escuro">
+        <svg id="loginThemeIconSun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        <svg id="loginThemeIconMoon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <span id="loginThemeLabel">Escuro</span>
+      </button>
     </header>
 
     <main class="login-stage">
-      <div class="login-card">
-        <!-- Coluna visual institucional -->
-        <section class="login-hero-pane" aria-label="Apresentação do HUB DDPM">
-          <div>
-            <span class="login-eyebrow">Divisão de Desenvolvimento Profissional do Magistério</span>
-            <h1 style="margin-top:0.85rem;">Gestão integrada de Formações e Agenda de Salas</h1>
-            <p class="hero-lead">Ambiente unificado com acesso credenciado por gerência, inteligência anti-conflito para salas e laboratórios e total conformidade com a LGPD.</p>
-          </div>
+      <section class="auth-card" aria-labelledby="loginTitle">
+        <div class="auth-accent-bar" aria-hidden="true"></div>
 
-          <div class="hero-pillars">
-            <div class="hero-pillar">
-              <div class="pillar-ico" aria-hidden="true">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
-              </div>
-              <div>
-                <strong>Painel por Gerência (GFC, GTE e DDPM)</strong>
-                <span>Indicadores mensais, bimestrais, trimestrais, semestrais, anuais e datas livres.</span>
-              </div>
+        <div class="auth-body">
+          <div class="auth-header">
+            <div class="auth-logo-frame">
+              <img src="./assets/img/DDPM.png" alt="Logo DDPM" />
             </div>
-
-            <div class="hero-pillar">
-              <div class="pillar-ico" aria-hidden="true">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-              </div>
-              <div>
-                <strong>Agenda Inteligente DDPM</strong>
-                <span>Reserva de salas e laboratórios com alerta de conflito, capacidade e convite por e-mail/Google Agenda.</span>
-              </div>
-            </div>
-
-            <div class="hero-pillar">
-              <div class="pillar-ico" aria-hidden="true">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-              </div>
-              <div>
-                <strong>Zero PHP • LGPD Nativa • Backup SQLite</strong>
-                <span>Credenciais validadas via hash SHA-256 no Google Planilhas e zero dados pessoais no painel.</span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- Coluna do formulário de Login e Senha -->
-        <section class="login-form-pane" aria-labelledby="loginTitle">
-          <div>
-            <h2 id="loginTitle">Entrar no HUB DDPM</h2>
-            <p class="login-sub">Informe seu e-mail institucional e senha cadastrados na sua gerência.</p>
+            <h1 id="loginTitle">HUB DDPM</h1>
+            <p>SEMED Manaus • Acesso Restrito</p>
           </div>
 
           <form id="formLogin" style="display:flex;flex-direction:column;gap:0.9rem;" novalidate>
             <div class="field">
-              <label for="loginEmail">E-mail institucional / Usuário</label>
+              <label for="loginEmail">E-mail institucional</label>
               <div class="input-icon-wrap">
                 <svg class="input-ico-left" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
-                <input id="loginEmail" class="input" type="email" autocomplete="username" required placeholder="ex.: coordenacao.gfc@rede.edu.br" />
+                <input id="loginEmail" class="input" type="email" autocomplete="username" required placeholder="nome@rede.edu.br" />
               </div>
             </div>
 
@@ -103,32 +56,41 @@
 
             <div id="loginFeedback" class="gate-feedback hidden" role="alert"></div>
 
-            <button type="submit" class="btn-gradient" id="btnLoginSubmit">Entrar no Painel</button>
+            <button type="submit" class="btn-auth" id="btnLoginSubmit">Entrar</button>
           </form>
 
           <div class="login-utils">
             <span id="loginServerStatus">Servidor: verificando...</span>
-            <button type="button" class="btn btn-sm btn-ghost" id="btnOpenServerConfig">⚙ Configurar conexão</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="btnOpenServerConfig">⚙ Conexão</button>
           </div>
 
           <details class="demo-accordion" id="localDemoBox">
             <summary>
-              <span>Modo Demonstração Local (testar sem servidor)</span>
+              <span>Demonstração local (sem servidor)</span>
               <span aria-hidden="true">▾</span>
             </summary>
-            <p class="text-small text-muted" style="margin-top:0.35rem;">Abre dados fictícios locais neste navegador. Em produção, desative em <code>assets/js/config.js</code>.</p>
+            <p class="text-small text-muted" style="margin-top:0.35rem;">Use dados fictícios para testar agora. Desativável em <code>assets/js/config.js</code>.</p>
             <div class="demo-btn-row">
-              <button type="button" class="btn btn-sm btn-ddpm" data-demo-gerencia="GFC">Entrar GFC</button>
-              <button type="button" class="btn btn-sm btn-gte" data-demo-gerencia="GTE">Entrar GTE</button>
-              <button type="button" class="btn btn-sm" data-demo-gerencia="DDPM">Direção DDPM</button>
+              <button type="button" class="btn btn-sm btn-ddpm" data-demo-gerencia="GFC">GFC</button>
+              <button type="button" class="btn btn-sm btn-gte" data-demo-gerencia="GTE">GTE</button>
+              <button type="button" class="btn btn-sm" data-demo-gerencia="DDPM">DDPM</button>
             </div>
           </details>
-        </section>
-      </div>
+        </div>
+
+        <div class="auth-logos-strip" aria-label="Gerências integradas">
+          <div class="logo-chip" title="GFC — Gerência de Formação Continuada">
+            <img src="./assets/img/GFC.png" alt="Logo GFC" />
+          </div>
+          <div class="logo-chip" title="GTE — Gerência de Tecnologia Educacional">
+            <img src="./assets/img/logo_gte.png" alt="Logo GTE" />
+          </div>
+        </div>
+      </section>
     </main>
 
-    <footer class="portal-footer" style="border-radius:16px;max-width:1120px;width:100%;margin:0 auto;">
-      <span>Conformidade LGPD (Art. 12): dados nominais de cursistas permanecem restritos no Google Planilhas privado.</span>
+    <footer class="auth-footer">
+      <span>DDPM • Painel de Formações &amp; Agenda Inteligente (LGPD Art. 12)</span>
       <button type="button" class="btn btn-sm btn-ghost" id="btnPortalLgpdInfo">Sobre Acesso &amp; LGPD</button>
     </footer>
   </div>
@@ -139,7 +101,9 @@
     <!-- ========================= SIDEBAR ========================= -->
     <aside class="sidebar" id="sidebar" aria-label="Navegação do HUB DDPM e GTE">
       <div class="brand">
-        <img src="./assets/img/icon-hub.svg" alt="Logotipo HUB DDPM e GTE" class="brand-logo" />
+        <div class="brand-logo-box">
+          <img id="sidebarBrandLogo" src="./assets/img/DDPM.png" alt="Logo Institucional" />
+        </div>
         <div class="brand-info">
           <div class="brand-title">HUB DDPM &amp; GTE</div>
           <div class="brand-subtitle">Gestão de Formações • Zero PHP</div>

@@ -309,6 +309,21 @@
     const isAgenda = state.activeModule === 'agenda';
     document.documentElement.setAttribute('data-view', isAgenda ? 'consolidado' : state.view);
 
+    // Atualiza logo oficial conforme o contexto ativo (DDPM / GFC / GTE)
+    const sideLogo = $('sidebarBrandLogo');
+    if (sideLogo) {
+      if (isAgenda || state.view === 'consolidado') {
+        sideLogo.src = './assets/img/DDPM.png';
+        sideLogo.alt = 'Logo DDPM';
+      } else if (state.view === 'ddpm_pedagogica') {
+        sideLogo.src = './assets/img/GFC.png';
+        sideLogo.alt = 'Logo GFC';
+      } else {
+        sideLogo.src = './assets/img/logo_gte.png';
+        sideLogo.alt = 'Logo GTE';
+      }
+    }
+
     if (isAgenda) {
       $('pageTitle').textContent = 'Agenda Inteligente DDPM';
       $('pageSubtitle').textContent = 'Agendamento de salas e laboratórios para toda a DDPM com prevenção de conflitos e envio por e-mail / Google Agenda.';
