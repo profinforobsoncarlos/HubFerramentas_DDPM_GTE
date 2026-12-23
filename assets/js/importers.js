@@ -377,6 +377,7 @@
 
     let rows = [];
     let presencasAnonimas = [];
+    let jsonAgendaRows = null;
     if (contentType.includes('json') || bodyText.trim().startsWith('{') || bodyText.trim().startsWith('[')) {
       const json = JSON.parse(bodyText);
       if (json.error) throw new Error(json.error);
@@ -385,6 +386,9 @@
         presencasAnonimas = json.presencas_anonimas
           .map((item) => Hub.lgpd.validateAnonymousAttendance(item))
           .filter(Boolean);
+      }
+      if (Array.isArray(json.agenda)) {
+        jsonAgendaRows = json.agenda;
       }
     } else {
       rows = parseCSVText(bodyText);
@@ -396,7 +400,78 @@
 
     const result = processStructuredRows(rows, 'google_sheets');
     result.presencasAnonimas = presencasAnonimas;
+    if (Array.isArray(jsonAgendaRows)) {
+      result.agenda = jsonAgendaRows;
+    }
     return result;
+  }
+
+  async function authenticateWithGoogle(rawUrl, email, password) {
+    const urlStr = String(rawUrl || '').trim();
+    if (!urlStr) {
+      throw new Error('URL do servidor (Google Apps Script) não configurada.');
+    }
+    const res = await fetch(urlStr, {
+      method: 'POST',
+      mode: 'cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'login',
+        email: String(email || '').trim().toLowerCase(),
+        password: String(password || '')
+      })
+    });
+    if (!res.ok) {
+      throw new Error(`Servidor indisponível (HTTP ${res.status}).`);
+    }
+    const json = await res.json();
+    if (json.error || !json.ok) {
+      throw new Error(json.error || 'E-mail ou senha inválidos.');
+    }
+    return json;
+  }
+
+  async function pushAgendaEventToGoogle(rawUrl, token, eventObj, sendInvite) {
+    const urlStr = String(rawUrl || '').trim();
+    if (!urlStr) {
+      throw new Error('URL do servidor não configurada.');
+    }
+    const res = await fetch(urlStr, {
+      method: 'POST',
+      mode: 'cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'upsert_agenda',
+        token: String(token || '').trim(),
+        event: eventObj,
+        send_invite: Boolean(sendInvite)
+      })
+    });
+    if (!res.ok) {
+      throw new Error(`Falha ao agendar no servidor (HTTP ${res.status}).`);
+    }
+    const json = await res.json();
+    if (json.error) throw new Error(json.error);
+    return json;
+  }
+
+  async function deleteAgendaEventInGoogle(rawUrl, token, eventId) {
+    const urlStr = String(rawUrl || '').trim();
+    if (!urlStr) return { ok: false };
+    const res = await fetch(urlStr, {
+      method: 'POST',
+      mode: 'cors',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'delete_agenda',
+        token: String(token || '').trim(),
+        id: String(eventId || '')
+      })
+    });
+    if (!res.ok) throw new Error(`Falha ao remover reserva (HTTP ${res.status}).`);
+    const json = await res.json();
+    if (json.error) throw new Error(json.error);
+    return json;
   }
 
   async function pushRecordsToGoogleEndpoint(rawUrl, token, records, gerencia) {
@@ -430,6 +505,9 @@
     importSpreadsheetFile,
     importDocumentFile,
     syncFromGoogleEndpoint,
+    authenticateWithGoogle,
+    pushAgendaEventToGoogle,
+    deleteAgendaEventInGoogle,
     pushRecordsToGoogleEndpoint
   };
 

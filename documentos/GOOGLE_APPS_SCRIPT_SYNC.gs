@@ -20,6 +20,8 @@
 var SHEET_FORMACOES = 'Formacoes';
 var SHEET_FREQUENCIA = 'Frequencia_Lista';
 var SHEET_CONSULTA = 'Consulta_Cursista';
+var SHEET_CREDENCIADOS = 'Credenciados';
+var SHEET_AGENDA = 'Agenda_DDPM';
 
 // Opção 1: E-mails autorizados (funciona automaticamente quando executado no mesmo domínio Workspace).
 var EMAILS_CREDENCIADOS = [
@@ -73,6 +75,35 @@ var FREQ_HEADERS = [
   'presente'
 ];
 
+var CRED_HEADERS = [
+  'email',
+  'nome',
+  'gerencia',
+  'senha_hash',
+  'ativo',
+  'atualizado_em'
+];
+
+var AGENDA_HEADERS = [
+  'id',
+  'data',
+  'hora_inicio',
+  'hora_fim',
+  'gerencia',
+  'equipe_formativa',
+  'sala_id',
+  'sala_nome',
+  'tema_roteiro',
+  'roteiro_detalhes',
+  'ddz',
+  'qtd_estimada',
+  'email_solicitante',
+  'email_equipe',
+  'status',
+  'calendar_event_id',
+  'atualizado_em'
+];
+
 /* ============================== MENU SUPERIOR ============================== */
 function onOpen() {
   SpreadsheetApp.getUi()
@@ -80,18 +111,18 @@ function onOpen() {
     .addItem('1. Criar / Configurar Abas Automaticamente', 'setupPlanilhaHub')
     .addItem('2. Recalcular Totais de Formacoes pela Lista de Frequencia', 'sincronizarTotaisDaLista')
     .addSeparator()
-    .addItem('3. Configurar Token de Acesso da Equipe', 'configurarTokenSeguro')
-    .addItem('4. Auditar Saida LGPD (Teste)', 'testarAuditoriaLGPD')
+    .addItem('3. Cadastrar / Redefinir Usuario (Login e Senha)', 'cadastrarUsuarioCredenciado')
+    .addItem('4. Configurar Token Tecnico (Opcional)', 'configurarTokenSeguro')
+    .addItem('5. Auditar Saida LGPD (Teste)', 'testarAuditoriaLGPD')
     .addToUi();
 }
 
-/* =========================== AUTO-CONSTRUTOR 3 ABAS =========================== */
+/* =========================== AUTO-CONSTRUTOR 5 ABAS =========================== */
 function setupPlanilhaHub() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var createdForm = false;
   var createdFreq = false;
 
-  // -------------------- 1. Aba Formacoes --------------------
   var shForm = ss.getSheetByName(SHEET_FORMACOES);
   if (!shForm) {
     shForm = ss.insertSheet(SHEET_FORMACOES);
@@ -99,7 +130,6 @@ function setupPlanilhaHub() {
   }
   configurarAbaFormacoes_(shForm, createdForm);
 
-  // -------------------- 2. Aba Frequencia_Lista --------------------
   var shFreq = ss.getSheetByName(SHEET_FREQUENCIA);
   if (!shFreq) {
     shFreq = ss.insertSheet(SHEET_FREQUENCIA);
@@ -107,23 +137,35 @@ function setupPlanilhaHub() {
   }
   configurarAbaFrequencia_(shFreq, createdFreq);
 
-  // -------------------- 3. Aba Consulta_Cursista --------------------
   var shCons = ss.getSheetByName(SHEET_CONSULTA);
   if (!shCons) {
     shCons = ss.insertSheet(SHEET_CONSULTA);
   }
   configurarAbaConsulta_(shCons);
 
-  // Garante salt secreto LGPD criado
+  var shCred = ss.getSheetByName(SHEET_CREDENCIADOS);
+  if (!shCred) {
+    shCred = ss.insertSheet(SHEET_CREDENCIADOS);
+  }
+  configurarAbaCredenciados_(shCred);
+
+  var shAgenda = ss.getSheetByName(SHEET_AGENDA);
+  if (!shAgenda) {
+    shAgenda = ss.insertSheet(SHEET_AGENDA);
+  }
+  configurarAbaAgenda_(shAgenda);
+
   getOrCreateSalt_();
 
   SpreadsheetApp.getUi().alert(
     'Planilha HUB DDPM & GTE configurada!\n\n' +
     'Abas prontas:\n' +
     '• Formacoes (base estatística que alimenta o painel)\n' +
-    '• Frequencia_Lista (lista restrita com matrícula/nome)\n' +
-    '• Consulta_Cursista (busca de quantas vezes um servidor participou)\n\n' +
-    'Dica LGPD: mantenha esta planilha PRIVADA no Google Drive.'
+    '• Frequencia_Lista (lista nominal restrita)\n' +
+    '• Consulta_Cursista (busca de participações por servidor)\n' +
+    '• Credenciados (login e senha com hash SHA-256 por gerência)\n' +
+    '• Agenda_DDPM (reservas de salas/laboratórios sincronizadas com Google Agenda)\n\n' +
+    'Próximo passo: use o menu "3. Cadastrar / Redefinir Usuario" para criar seu primeiro login!'
   );
 }
 
@@ -454,6 +496,19 @@ function jsonResponse_(payload) {
 }
 
 function validarAcesso_(tokenFornecido, gerencia) {
+  var provided = String(tokenFornecido || '').trim();
+
+  // 1) Aceita token de sessão temporário emitido pelo login (e-mail + senha)
+  if (provided) {
+    try {
+      var cached = CacheService.getScriptCache().get('sess_' + provided);
+      if (cached) {
+        return { ok: true, session: JSON.parse(cached) };
+      }
+    } catch (_) {}
+  }
+
+  // 2) Validação opcional por e-mail ativo (Google Workspace)
   if (EMAILS_CREDENCIADOS.length > 0) {
     var activeEmail = String(Session.getActiveUser().getEmail() || '').toLowerCase().trim();
     var allowed = EMAILS_CREDENCIADOS.map(function (em) { return em.toLowerCase().trim(); });
@@ -462,9 +517,9 @@ function validarAcesso_(tokenFornecido, gerencia) {
     }
   }
 
+  // 3) Validação por token técnico / por gerência (opcional)
   var props = PropertiesService.getScriptProperties();
   var tokenGeral = props.getProperty('HUB_TOKEN') || TOKEN_SECRETO_PADRAO;
-  var provided = String(tokenFornecido || '').trim();
   var gerKey = String(gerencia || '').toUpperCase().replace(/[^A-Z0-9_]/g, '');
   var mapGerencia = {
     GFC: 'HUB_TOKEN_GFC',
@@ -476,17 +531,414 @@ function validarAcesso_(tokenFornecido, gerencia) {
 
   if (tokenGerencia) {
     if (provided !== tokenGerencia && (!tokenGeral || provided !== tokenGeral)) {
-      return { ok: false, error: 'Acesso negado: token inválido para a gerência ' + gerKey + '.' };
+      return { ok: false, error: 'Acesso negado: credencial inválida para a gerência ' + gerKey + '.' };
     }
     return { ok: true };
   }
 
   if (tokenGeral) {
     if (provided !== tokenGeral) {
-      return { ok: false, error: 'Acesso negado: token inválido ou ausente.' };
+      return { ok: false, error: 'Acesso negado: faça login novamente ou informe um token válido.' };
     }
   }
   return { ok: true };
+}
+
+/* ==================== CREDENCIADOS (LOGIN E SENHA) & AGENDA ==================== */
+function configurarAbaCredenciados_(sheet) {
+  sheet.getRange(1, 1, 1, CRED_HEADERS.length).setValues([CRED_HEADERS])
+    .setBackground('#334155').setFontColor('#ffffff').setFontWeight('bold').setHorizontalAlignment('center');
+  sheet.setFrozenRows(1);
+
+  var gerRule = SpreadsheetApp.newDataValidation()
+    .requireValueInList(['GFC', 'GTE', 'DDPM'], true)
+    .setAllowInvalid(false).build();
+  sheet.getRange('C2:C200').setDataValidation(gerRule);
+
+  var ativoRule = SpreadsheetApp.newDataValidation()
+    .requireValueInList(['Sim', 'Não'], true)
+    .setAllowInvalid(false).build();
+  sheet.getRange('E2:E200').setDataValidation(ativoRule);
+
+  var widths = [230, 190, 95, 320, 75, 160];
+  widths.forEach(function (w, i) { sheet.setColumnWidth(i + 1, w); });
+}
+
+function configurarAbaAgenda_(sheet) {
+  sheet.getRange(1, 1, 1, AGENDA_HEADERS.length).setValues([AGENDA_HEADERS])
+    .setBackground('#0369a1').setFontColor('#ffffff').setFontWeight('bold').setHorizontalAlignment('center').setWrap(true);
+  sheet.setFrozenRows(1);
+
+  var gerRule = SpreadsheetApp.newDataValidation()
+    .requireValueInList(['GFC', 'GTE', 'DDPM'], true)
+    .setAllowInvalid(false).build();
+  sheet.getRange('E2:E1000').setDataValidation(gerRule);
+
+  var statusRule = SpreadsheetApp.newDataValidation()
+    .requireValueInList(['agendado', 'confirmado', 'realizado', 'cancelado'], true)
+    .setAllowInvalid(false).build();
+  sheet.getRange('O2:O1000').setDataValidation(statusRule);
+
+  sheet.getRange('B2:B1000').setNumberFormat('yyyy-mm-dd');
+  sheet.getRange('C2:D1000').setNumberFormat('@');
+  sheet.getRange('L2:L1000').setNumberFormat('0');
+
+  var widths = [115, 98, 86, 86, 80, 190, 120, 185, 240, 260, 125, 95, 200, 190, 96, 150, 150];
+  widths.forEach(function (w, i) { sheet.setColumnWidth(i + 1, w); });
+}
+
+function hashSenha_(email, senha) {
+  var salt = getOrCreateSalt_();
+  var raw = salt + '|PWD|' + String(email || '').toLowerCase().trim() + '|' + String(senha || '');
+  var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, raw, Utilities.Charset.UTF_8);
+  var hex = '';
+  for (var i = 0; i < digest.length; i++) {
+    var b = (digest[i] < 0 ? digest[i] + 256 : digest[i]).toString(16);
+    hex += (b.length === 1 ? '0' : '') + b;
+  }
+  return 'sha256$' + hex;
+}
+
+function cadastrarUsuarioCredenciado() {
+  var ui = SpreadsheetApp.getUi();
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var shCred = ss.getSheetByName(SHEET_CREDENCIADOS);
+  if (!shCred) {
+    ui.alert('Execute primeiro "1. Criar / Configurar Abas Automaticamente".');
+    return;
+  }
+
+  var rEmail = ui.prompt('Cadastrar Usuário', 'E-mail institucional (login):', ui.ButtonSet.OK_CANCEL);
+  if (rEmail.getSelectedButton() !== ui.Button.OK) return;
+  var email = String(rEmail.getResponseText() || '').toLowerCase().trim();
+  if (!email) { ui.alert('E-mail obrigatório.'); return; }
+
+  var rNome = ui.prompt('Cadastrar Usuário', 'Nome ou Setor (ex.: Coordenação GFC):', ui.ButtonSet.OK_CANCEL);
+  if (rNome.getSelectedButton() !== ui.Button.OK) return;
+  var nome = String(rNome.getResponseText() || '').trim() || email;
+
+  var rGer = ui.prompt('Cadastrar Usuário', 'Gerência (digite: GFC, GTE ou DDPM):', ui.ButtonSet.OK_CANCEL);
+  if (rGer.getSelectedButton() !== ui.Button.OK) return;
+  var gerencia = String(rGer.getResponseText() || '').toUpperCase().trim();
+  if (['GFC', 'GTE', 'DDPM'].indexOf(gerencia) === -1) {
+    ui.alert('Gerência inválida. Use exatamente: GFC, GTE ou DDPM.');
+    return;
+  }
+
+  var rPwd = ui.prompt('Cadastrar Usuário', 'Defina a senha (mínimo 6 caracteres):', ui.ButtonSet.OK_CANCEL);
+  if (rPwd.getSelectedButton() !== ui.Button.OK) return;
+  var senha = String(rPwd.getResponseText() || '');
+  if (senha.length < 6) {
+    ui.alert('A senha precisa ter pelo menos 6 caracteres.');
+    return;
+  }
+
+  var senhaHash = hashSenha_(email, senha);
+  var nowIso = new Date().toISOString();
+  var values = shCred.getDataRange().getValues();
+  var foundRow = -1;
+  for (var i = 1; i < values.length; i++) {
+    if (String(values[i][0] || '').toLowerCase().trim() === email) {
+      foundRow = i + 1;
+      break;
+    }
+  }
+  var rowVals = [email, nome, gerencia, senhaHash, 'Sim', nowIso];
+  if (foundRow > 0) {
+    shCred.getRange(foundRow, 1, 1, CRED_HEADERS.length).setValues([rowVals]);
+    ui.alert('Usuário atualizado com sucesso: ' + email + ' (' + gerencia + ').\nA senha foi salva apenas como hash SHA-256.');
+  } else {
+    shCred.appendRow(rowVals);
+    ui.alert('Usuário cadastrado com sucesso: ' + email + ' (' + gerencia + ').\nA senha foi salva apenas como hash SHA-256.');
+  }
+}
+
+function lerFormacoesEPresencas_(ss) {
+  var shForm = ss.getSheetByName(SHEET_FORMACOES) || ss.getSheetByName('Formacoes_Consolidadas');
+  var colunasBloqueadas = [];
+  var formacoes = [];
+  if (shForm) {
+    var values = shForm.getDataRange().getValues();
+    if (values.length >= 2) {
+      var headers = values[0];
+      var permitidas = [];
+      headers.forEach(function (h, idx) {
+        if (isColunaProibidaLGPD_(h)) colunasBloqueadas.push(h);
+        else permitidas.push({ idx: idx, name: String(h).trim() });
+      });
+      for (var r = 1; r < values.length; r++) {
+        var row = values[r];
+        if (!row.some(function (cell) { return String(cell || '').trim() !== ''; })) continue;
+        var obj = {};
+        permitidas.forEach(function (col) {
+          var v = row[col.idx];
+          obj[col.name] = (col.name === 'data') ? formatDateIso_(v) : v;
+        });
+        if (obj.observacoes) obj.observacoes = redactText_(obj.observacoes);
+        formacoes.push(obj);
+      }
+    }
+  }
+
+  var presencasAnonimas = [];
+  var shFreq = ss.getSheetByName(SHEET_FREQUENCIA);
+  if (shFreq && shFreq.getLastRow() >= 2) {
+    var fVals = shFreq.getDataRange().getValues();
+    for (var i = 1; i < fVals.length; i++) {
+      var fr = fVals[i];
+      var presente = normalizeStr_(fr[10]);
+      if (presente !== 'sim' && presente !== 's' && presente !== 'presente' && presente !== 'true' && presente !== '1') continue;
+      var hash = hashAnonimo_(String(fr[7] || '').trim() || String(fr[8] || '').trim());
+      if (!hash) continue;
+      presencasAnonimas.push({
+        id_formacao: String(fr[1] || '').trim(),
+        data: formatDateIso_(fr[0]),
+        eixo: normalizeStr_(fr[2]).indexOf('gte') !== -1 ? 'gte_te' : 'ddpm_pedagogica',
+        hash_cursista: hash
+      });
+    }
+  }
+
+  return {
+    formacoes: formacoes,
+    presencasAnonimas: presencasAnonimas,
+    colunasBloqueadas: colunasBloqueadas
+  };
+}
+
+function lerAgenda_(ss) {
+  var shAgenda = ss.getSheetByName(SHEET_AGENDA);
+  if (!shAgenda || shAgenda.getLastRow() < 2) return [];
+  var values = shAgenda.getDataRange().getValues();
+  var out = [];
+  for (var i = 1; i < values.length; i++) {
+    var row = values[i];
+    if (!row[0] && !row[8]) continue;
+    var item = {};
+    AGENDA_HEADERS.forEach(function (h, idx) {
+      item[h] = (h === 'data') ? formatDateIso_(row[idx]) : row[idx];
+    });
+    out.push(item);
+  }
+  return out;
+}
+
+function timeToMin_(hhmm) {
+  var m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '').trim());
+  if (!m) return null;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+
+function handleLogin_(payload) {
+  var email = String(payload.email || '').toLowerCase().trim();
+  var senha = String(payload.password || '');
+  if (!email || !senha) return jsonResponse_({ error: 'Informe e-mail e senha.' });
+
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var shCred = ss.getSheetByName(SHEET_CREDENCIADOS);
+  if (!shCred || shCred.getLastRow() < 2) {
+    return jsonResponse_({ error: 'Nenhum usuário cadastrado ainda na aba Credenciados.' });
+  }
+
+  var expectedHash = hashSenha_(email, senha);
+  var rows = shCred.getDataRange().getValues();
+  var matched = null;
+  for (var i = 1; i < rows.length; i++) {
+    var rEmail = String(rows[i][0] || '').toLowerCase().trim();
+    var rHash = String(rows[i][3] || '').trim();
+    var rAtivo = normalizeStr_(rows[i][4]);
+    if (rEmail === email && rHash === expectedHash) {
+      if (rAtivo !== 'sim' && rAtivo !== 'true' && rAtivo !== '1') {
+        return jsonResponse_({ error: 'Usuário desativado. Procure a administração da DDPM.' });
+      }
+      matched = {
+        email: rEmail,
+        nome: String(rows[i][1] || rEmail).trim(),
+        gerencia: String(rows[i][2] || 'GFC').toUpperCase().trim()
+      };
+      break;
+    }
+  }
+
+  if (!matched) {
+    return jsonResponse_({ error: 'E-mail ou senha inválidos.' });
+  }
+
+  var sessionToken = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  CacheService.getScriptCache().put('sess_' + sessionToken, JSON.stringify(matched), 21600); // 6h
+
+  var dados = lerFormacoesEPresencas_(ss);
+  var agenda = lerAgenda_(ss);
+
+  return jsonResponse_({
+    ok: true,
+    user: matched,
+    session_token: sessionToken,
+    contem_dados_pessoais: false,
+    formacoes: dados.formacoes,
+    presencas_anonimas: dados.presencasAnonimas,
+    agenda: agenda
+  });
+}
+
+function handleUpsertAgenda_(ss, payload) {
+  var ev = payload.event;
+  if (!ev || typeof ev !== 'object') return jsonResponse_({ error: 'Dados do agendamento ausentes.' });
+
+  var shAgenda = ss.getSheetByName(SHEET_AGENDA);
+  if (!shAgenda) return jsonResponse_({ error: 'Aba "' + SHEET_AGENDA + '" não encontrada.' });
+
+  var id = String(ev.id || '').trim() || ('agd_' + Date.now());
+  var dataIso = formatDateIso_(ev.data) || new Date().toISOString().slice(0, 10);
+  var hIni = String(ev.hora_inicio || '08:00').slice(0, 5);
+  var hFim = String(ev.hora_fim || '12:00').slice(0, 5);
+  var salaId = String(ev.sala_id || 'externo_online').trim();
+  var status = String(ev.status || 'agendado').toLowerCase().trim();
+
+  // Verifica conflito de sala/horário no servidor (exceto online/externo e cancelado)
+  var cStart = timeToMin_(hIni);
+  var cEnd = timeToMin_(hFim);
+  var existingRows = shAgenda.getDataRange().getValues();
+  var targetRow = -1;
+  var prevCalendarEventId = '';
+
+  for (var i = 1; i < existingRows.length; i++) {
+    var er = existingRows[i];
+    if (String(er[0] || '').trim() === id) {
+      targetRow = i + 1;
+      prevCalendarEventId = String(er[15] || '').trim();
+      continue;
+    }
+    if (salaId === 'externo_online' || status === 'cancelado') continue;
+    if (formatDateIso_(er[1]) === dataIso && String(er[6] || '').trim() === salaId && String(er[14] || '').toLowerCase() !== 'cancelado') {
+      var eStart = timeToMin_(er[2]);
+      var eEnd = timeToMin_(er[3]);
+      if (cStart !== null && cEnd !== null && eStart !== null && eEnd !== null && cStart < eEnd && cEnd > eStart) {
+        return jsonResponse_({
+          error: 'Conflito de sala: "' + er[7] + '" já está reservada das ' + er[2] + ' às ' + er[3] + ' (' + er[8] + ').'
+        });
+      }
+    }
+  }
+
+  // Sincronização opcional com Google Agenda + E-mail institucional
+  var calendarEventId = prevCalendarEventId || String(ev.calendar_event_id || '').trim();
+  var calendarSynced = false;
+  var emailSent = false;
+
+  if (payload.send_invite && status !== 'cancelado') {
+    var guestsArr = [];
+    if (ev.email_solicitante && String(ev.email_solicitante).indexOf('@') !== -1) guestsArr.push(String(ev.email_solicitante).trim());
+    if (ev.email_equipe && String(ev.email_equipe).indexOf('@') !== -1 && guestsArr.indexOf(String(ev.email_equipe).trim()) === -1) {
+      guestsArr.push(String(ev.email_equipe).trim());
+    }
+
+    try {
+      var cal = CalendarApp.getDefaultCalendar();
+      var dParts = dataIso.split('-').map(Number);
+      var sParts = hIni.split(':').map(Number);
+      var eParts = hFim.split(':').map(Number);
+      var startDt = new Date(dParts[0], dParts[1] - 1, dParts[2], sParts[0], sParts[1]);
+      var endDt = new Date(dParts[0], dParts[1] - 1, dParts[2], eParts[0], eParts[1]);
+      var title = '[' + (ev.gerencia || 'DDPM') + '] ' + (ev.tema_roteiro || 'Formação');
+      var desc = 'Equipe Formativa: ' + (ev.equipe_formativa || '') + '\n' +
+        'DDZ: ' + (ev.ddz || '') + '\n' +
+        'Participantes estimados: ' + (ev.qtd_estimada || 0) + '\n' +
+        'Roteiro: ' + (ev.roteiro_detalhes || '') + '\n' +
+        'Solicitante: ' + (ev.email_solicitante || '');
+
+      var calEv = null;
+      if (calendarEventId) {
+        try { calEv = cal.getEventById(calendarEventId); } catch (_) { calEv = null; }
+      }
+      if (calEv) {
+        calEv.setTitle(title);
+        calEv.setTime(startDt, endDt);
+        calEv.setLocation(ev.sala_nome || salaId);
+        calEv.setDescription(desc);
+        guestsArr.forEach(function (g) { try { calEv.addGuest(g); } catch (_) {} });
+      } else {
+        calEv = cal.createEvent(title, startDt, endDt, {
+          location: ev.sala_nome || salaId,
+          description: desc,
+          guests: guestsArr.join(','),
+          sendInvites: true
+        });
+        calendarEventId = calEv.getId();
+      }
+      calendarSynced = true;
+    } catch (_) {}
+
+    try {
+      if (guestsArr.length > 0) {
+        MailApp.sendEmail({
+          to: guestsArr.join(','),
+          subject: '[Agenda DDPM] ' + (ev.tema_roteiro || 'Formação') + ' — ' + dataIso + ' (' + hIni + '–' + hFim + ')',
+          body: 'Confirmação de agendamento no HUB DDPM:\n\n' +
+            'Gerência: ' + (ev.gerencia || '') + '\n' +
+            'Equipe Formativa: ' + (ev.equipe_formativa || '') + '\n' +
+            'Sala / Laboratório: ' + (ev.sala_nome || salaId) + '\n' +
+            'Data e Horário: ' + dataIso + ' das ' + hIni + ' às ' + hFim + '\n' +
+            'DDZ: ' + (ev.ddz || '') + '\n' +
+            'Participantes estimados: ' + (ev.qtd_estimada || 0) + '\n' +
+            'Tema / Roteiro: ' + (ev.tema_roteiro || '') + '\n' +
+            (ev.roteiro_detalhes ? ('\nDetalhes:\n' + ev.roteiro_detalhes + '\n') : '')
+        });
+        emailSent = true;
+      }
+    } catch (_) {}
+  }
+
+  var rowVals = [
+    id, dataIso, hIni, hFim,
+    String(ev.gerencia || 'GFC').toUpperCase(),
+    String(ev.equipe_formativa || ''),
+    salaId,
+    String(ev.sala_nome || salaId),
+    String(ev.tema_roteiro || ''),
+    String(ev.roteiro_detalhes || ''),
+    String(ev.ddz || ''),
+    Math.max(0, Math.floor(Number(ev.qtd_estimada) || 0)),
+    String(ev.email_solicitante || ''),
+    String(ev.email_equipe || ''),
+    status,
+    calendarEventId,
+    new Date().toISOString()
+  ];
+
+  if (targetRow > 0) {
+    shAgenda.getRange(targetRow, 1, 1, AGENDA_HEADERS.length).setValues([rowVals]);
+  } else {
+    shAgenda.appendRow(rowVals);
+  }
+
+  return jsonResponse_({
+    ok: true,
+    id: id,
+    calendar_event_id: calendarEventId,
+    calendar_synced: calendarSynced,
+    email_sent: emailSent
+  });
+}
+
+function handleDeleteAgenda_(ss, id) {
+  var shAgenda = ss.getSheetByName(SHEET_AGENDA);
+  if (!shAgenda || !id) return jsonResponse_({ ok: true });
+  var rows = shAgenda.getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) {
+    if (String(rows[i][0] || '').trim() === String(id).trim()) {
+      var calId = String(rows[i][15] || '').trim();
+      if (calId) {
+        try {
+          var ev = CalendarApp.getDefaultCalendar().getEventById(calId);
+          if (ev) ev.deleteEvent();
+        } catch (_) {}
+      }
+      shAgenda.deleteRow(i + 1);
+      break;
+    }
+  }
+  return jsonResponse_({ ok: true });
 }
 
 function formatDateIso_(value) {
@@ -510,79 +962,26 @@ function doGet(e) {
     if (!auth.ok) return jsonResponse_({ error: auth.error });
 
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var shForm = ss.getSheetByName(SHEET_FORMACOES) || ss.getSheetByName('Formacoes_Consolidadas');
-    if (!shForm) {
-      return jsonResponse_({ error: 'Aba "' + SHEET_FORMACOES + '" não encontrada. Execute o menu HUB DDPM & GTE.' });
-    }
-
-    var values = shForm.getDataRange().getValues();
-    var colunasBloqueadas = [];
-    var formacoes = [];
-
-    if (values.length >= 2) {
-      var headers = values[0];
-      var permitidas = [];
-      headers.forEach(function (h, idx) {
-        if (isColunaProibidaLGPD_(h)) {
-          colunasBloqueadas.push(h);
-        } else {
-          permitidas.push({ idx: idx, name: String(h).trim() });
-        }
-      });
-
-      for (var r = 1; r < values.length; r++) {
-        var row = values[r];
-        var hasData = row.some(function (cell) { return String(cell || '').trim() !== ''; });
-        if (!hasData) continue;
-        var obj = {};
-        permitidas.forEach(function (col) {
-          var v = row[col.idx];
-          obj[col.name] = (col.name === 'data') ? formatDateIso_(v) : v;
-        });
-        if (obj.observacoes) obj.observacoes = redactText_(obj.observacoes);
-        formacoes.push(obj);
-      }
-    }
-
-    // Presenças anonimizadas por hash irreversível (permite contar cursistas únicos em qualquer data!)
-    var presencasAnonimas = [];
-    var shFreq = ss.getSheetByName(SHEET_FREQUENCIA);
-    if (shFreq && shFreq.getLastRow() >= 2) {
-      var fVals = shFreq.getDataRange().getValues();
-      for (var i = 1; i < fVals.length; i++) {
-        var fr = fVals[i];
-        var presente = normalizeStr_(fr[10]);
-        if (presente !== 'sim' && presente !== 's' && presente !== 'presente' && presente !== 'true' && presente !== '1') {
-          continue;
-        }
-        var identificador = String(fr[7] || '').trim() || String(fr[8] || '').trim();
-        var hash = hashAnonimo_(identificador);
-        if (!hash) continue;
-        presencasAnonimas.push({
-          id_formacao: String(fr[1] || '').trim(),
-          data: formatDateIso_(fr[0]),
-          eixo: normalizeStr_(fr[2]).indexOf('gte') !== -1 ? 'gte_te' : 'ddpm_pedagogica',
-          hash_cursista: hash
-        });
-      }
-    }
+    var dados = lerFormacoesEPresencas_(ss);
+    var agenda = lerAgenda_(ss);
 
     return jsonResponse_({
       sistema: 'HUB DDPM & GTE',
       gerado_em: new Date().toISOString(),
       contem_dados_pessoais: false,
-      colunas_bloqueadas_lgpd: colunasBloqueadas,
-      total: formacoes.length,
-      total_presencas_anonimas: presencasAnonimas.length,
-      formacoes: formacoes,
-      presencas_anonimas: presencasAnonimas
+      colunas_bloqueadas_lgpd: dados.colunasBloqueadas,
+      total: dados.formacoes.length,
+      total_presencas_anonimas: dados.presencasAnonimas.length,
+      formacoes: dados.formacoes,
+      presencas_anonimas: dados.presencasAnonimas,
+      agenda: agenda
     });
   } catch (err) {
     return jsonResponse_({ error: String(err && err.message ? err.message : err) });
   }
 }
 
-/* ==================== API GRAVAÇÃO (doPost) ==================== */
+/* ==================== API GRAVAÇÃO / LOGIN / AGENDA (doPost) ==================== */
 function doPost(e) {
   var lock = LockService.getScriptLock();
   try {
@@ -590,8 +989,22 @@ function doPost(e) {
     var rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
     var payload = JSON.parse(rawBody);
 
+    // Login não exige token prévio
+    if (payload.action === 'login') {
+      return handleLogin_(payload);
+    }
+
     var auth = validarAcesso_(payload.token || (e && e.parameter && e.parameter.token), payload.gerencia || (e && e.parameter && e.parameter.gerencia));
     if (!auth.ok) return jsonResponse_({ error: auth.error });
+
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+
+    if (payload.action === 'upsert_agenda') {
+      return handleUpsertAgenda_(ss, payload);
+    }
+    if (payload.action === 'delete_agenda') {
+      return handleDeleteAgenda_(ss, payload.id);
+    }
 
     var incoming = Array.isArray(payload.records)
       ? payload.records
@@ -601,7 +1014,6 @@ function doPost(e) {
       return jsonResponse_({ error: 'Nenhum registro enviado para gravação.' });
     }
 
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
     var shForm = ss.getSheetByName(SHEET_FORMACOES);
     if (!shForm) {
       return jsonResponse_({ error: 'Aba "' + SHEET_FORMACOES + '" não encontrada.' });
