@@ -2052,7 +2052,7 @@
   }
 
   .btn-gradient {
-    background: linear-gradient(135deg, var(--ddpm-500), var(--hub-500) 48%, var(--gte-500));
+    background: linear-gradient(135deg, oklch(0.47 0.135 162), oklch(0.44 0.12 204) 48%, oklch(0.44 0.16 258));
     color: #ffffff;
     border: none;
     padding: 0.68rem 1rem;
@@ -2114,6 +2114,10 @@
     .login-card {
       grid-template-columns: 1fr;
       border-radius: 20px;
+    }
+
+    .login-form-pane {
+      order: -1;
     }
 
     .login-hero-pane,
