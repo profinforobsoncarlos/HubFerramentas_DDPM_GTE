@@ -5,43 +5,130 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f766e" />
   <meta name="description" content="HUB de Ferramentas DDPM & GTE — Painel mensal de formações separando Formação Pedagógica (DDPM/GFC) e Tecnologia Educacional (GTE). 100% HTML/CSS/JS, sem PHP e em conformidade com a LGPD." />
-  <title>HUB DDPM — Portal de Gestão por Gerência (GFC • GTE)</title>
+  <title>HUB DDPM — Painel de Formações &amp; Agenda Inteligente</title>
   <link rel="icon" type="image/svg+xml" href="./assets/img/icon-hub.svg" />
   <link rel="stylesheet" href="./assets/css/styles.css" />
 </head>
 <body>
-  <!-- ========================= PORTAL INICIAL POR GERÊNCIA ========================= -->
-  <div class="portal-screen" id="portalScreen">
-    <header class="portal-header">
+  <!-- ========================= TELA DE LOGIN (E-MAIL E SENHA) ========================= -->
+  <div class="login-screen" id="loginScreen">
+    <header class="login-topbar">
       <div class="brand">
         <img src="./assets/img/icon-hub.svg" alt="Logotipo HUB DDPM" class="brand-logo" />
         <div class="brand-info">
           <div class="brand-title">HUB DDPM</div>
-          <div class="brand-subtitle">Portal de Gestão por Gerência • Zero PHP</div>
+          <div class="brand-subtitle">GFC • GTE • Agenda Inteligente</div>
         </div>
       </div>
 
       <div class="portal-header-actions">
         <span class="badge badge-ok">LGPD-by-Design</span>
-        <button type="button" class="btn btn-icon" id="btnPortalThemeToggle" aria-label="Alternar tema claro ou escuro" title="Alternar tema">
-          <svg id="portalThemeIconSun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-          <svg id="portalThemeIconMoon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <button type="button" class="theme-pill" id="btnLoginThemeToggle" aria-label="Alternar tema claro ou escuro">
+          <svg id="loginThemeIconSun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+          <svg id="loginThemeIconMoon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <span id="loginThemeLabel">Escuro</span>
         </button>
       </div>
     </header>
 
-    <main class="portal-main">
-      <section class="portal-hero">
-        <span class="badge badge-hub" style="width:fit-content;">Acesso protegido por gerência</span>
-        <h1>Selecione a sua Gerência</h1>
-        <p>Os painéis permanecem fechados por segurança. Escolha a gerência abaixo e faça a conexão credenciada (Google Planilhas) ou entre em modo local para abrir os indicadores correspondentes.</p>
-      </section>
+    <main class="login-stage">
+      <div class="login-card">
+        <!-- Coluna visual institucional -->
+        <section class="login-hero-pane" aria-label="Apresentação do HUB DDPM">
+          <div>
+            <span class="login-eyebrow">Divisão de Desenvolvimento Profissional do Magistério</span>
+            <h1 style="margin-top:0.85rem;">Gestão integrada de Formações e Agenda de Salas</h1>
+            <p class="hero-lead">Ambiente unificado com acesso credenciado por gerência, inteligência anti-conflito para salas e laboratórios e total conformidade com a LGPD.</p>
+          </div>
 
-      <section class="gerencias-grid" id="gerenciasGrid" aria-label="Gerências disponíveis"></section>
+          <div class="hero-pillars">
+            <div class="hero-pillar">
+              <div class="pillar-ico" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
+              </div>
+              <div>
+                <strong>Painel por Gerência (GFC, GTE e DDPM)</strong>
+                <span>Indicadores mensais, bimestrais, trimestrais, semestrais, anuais e datas livres.</span>
+              </div>
+            </div>
+
+            <div class="hero-pillar">
+              <div class="pillar-ico" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              </div>
+              <div>
+                <strong>Agenda Inteligente DDPM</strong>
+                <span>Reserva de salas e laboratórios com alerta de conflito, capacidade e convite por e-mail/Google Agenda.</span>
+              </div>
+            </div>
+
+            <div class="hero-pillar">
+              <div class="pillar-ico" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+              </div>
+              <div>
+                <strong>Zero PHP • LGPD Nativa • Backup SQLite</strong>
+                <span>Credenciais validadas via hash SHA-256 no Google Planilhas e zero dados pessoais no painel.</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Coluna do formulário de Login e Senha -->
+        <section class="login-form-pane" aria-labelledby="loginTitle">
+          <div>
+            <h2 id="loginTitle">Entrar no HUB DDPM</h2>
+            <p class="login-sub">Informe seu e-mail institucional e senha cadastrados na sua gerência.</p>
+          </div>
+
+          <form id="formLogin" style="display:flex;flex-direction:column;gap:0.9rem;" novalidate>
+            <div class="field">
+              <label for="loginEmail">E-mail institucional / Usuário</label>
+              <div class="input-icon-wrap">
+                <svg class="input-ico-left" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                <input id="loginEmail" class="input" type="email" autocomplete="username" required placeholder="ex.: coordenacao.gfc@rede.edu.br" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="loginPassword">Senha</label>
+              <div class="input-icon-wrap">
+                <svg class="input-ico-left" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <input id="loginPassword" class="input has-toggle" type="password" autocomplete="current-password" required placeholder="Digite sua senha" />
+                <button type="button" class="pwd-toggle" id="btnTogglePwd" aria-label="Mostrar ou ocultar senha" title="Mostrar/ocultar senha">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div id="loginFeedback" class="gate-feedback hidden" role="alert"></div>
+
+            <button type="submit" class="btn-gradient" id="btnLoginSubmit">Entrar no Painel</button>
+          </form>
+
+          <div class="login-utils">
+            <span id="loginServerStatus">Servidor: verificando...</span>
+            <button type="button" class="btn btn-sm btn-ghost" id="btnOpenServerConfig">⚙ Configurar conexão</button>
+          </div>
+
+          <details class="demo-accordion" id="localDemoBox">
+            <summary>
+              <span>Modo Demonstração Local (testar sem servidor)</span>
+              <span aria-hidden="true">▾</span>
+            </summary>
+            <p class="text-small text-muted" style="margin-top:0.35rem;">Abre dados fictícios locais neste navegador. Em produção, desative em <code>assets/js/config.js</code>.</p>
+            <div class="demo-btn-row">
+              <button type="button" class="btn btn-sm btn-ddpm" data-demo-gerencia="GFC">Entrar GFC</button>
+              <button type="button" class="btn btn-sm btn-gte" data-demo-gerencia="GTE">Entrar GTE</button>
+              <button type="button" class="btn btn-sm" data-demo-gerencia="DDPM">Direção DDPM</button>
+            </div>
+          </details>
+        </section>
+      </div>
     </main>
 
-    <footer class="portal-footer">
-      <span>Conformidade LGPD (Art. 12): apenas indicadores estatísticos agregados e hashes anônimos são exibidos nos painéis.</span>
+    <footer class="portal-footer" style="border-radius:16px;max-width:1120px;width:100%;margin:0 auto;">
+      <span>Conformidade LGPD (Art. 12): dados nominais de cursistas permanecem restritos no Google Planilhas privado.</span>
       <button type="button" class="btn btn-sm btn-ghost" id="btnPortalLgpdInfo">Sobre Acesso &amp; LGPD</button>
     </footer>
   </div>
@@ -60,8 +147,28 @@
         <button type="button" class="btn btn-icon btn-ghost sidebar-close-btn" id="btnCloseSidebar" aria-label="Fechar menu" title="Fechar menu">✕</button>
       </div>
 
-      <nav class="nav-group" aria-label="Painéis de Formação">
-        <div class="nav-group-label">Painel Mensal</div>
+      <nav class="nav-group" aria-label="Módulos DDPM">
+        <div class="nav-group-label">Módulos do HUB</div>
+        <button type="button" class="nav-item is-active" id="btnModulePainel" aria-pressed="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V10M18 20V4M6 20v-4"/></svg>
+          <span class="nav-text">
+            <span>Painel de Formações</span>
+            <span class="nav-sub">Indicadores e frequência</span>
+          </span>
+        </button>
+
+        <button type="button" class="nav-item" id="btnModuleAgenda" aria-pressed="false">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span class="nav-text">
+            <span>Agenda Inteligente</span>
+            <span class="nav-sub">Salas, labs &amp; e-mail DDPM</span>
+          </span>
+          <span class="nav-count" id="navCountAgenda">0</span>
+        </button>
+      </nav>
+
+      <nav class="nav-group" id="sidebarViewsGroup" aria-label="Painéis de Formação">
+        <div class="nav-group-label">Visão por Gerência</div>
         <button type="button" class="nav-item" data-view-btn="consolidado" aria-pressed="true">
           <span class="nav-dot dot-hub" aria-hidden="true"></span>
           <span class="nav-text">
@@ -91,7 +198,14 @@
       </nav>
 
       <div class="nav-group" role="region" aria-label="Operações e Dados">
-        <div class="nav-group-label">Alimentação &amp; Backup</div>
+        <div class="nav-group-label">Ações &amp; Dados</div>
+        <button type="button" class="nav-item" id="btnNavNewAgenda">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="12" y1="12" x2="12" y2="18"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+          <span class="nav-text">
+            <span>Agendar Sala / Lab</span>
+            <span class="nav-sub">Com checagem de conflito</span>
+          </span>
+        </button>
         <button type="button" class="nav-item" id="btnNavNew">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg>
           <span class="nav-text">
@@ -127,8 +241,8 @@
         <button type="button" class="nav-item" id="btnNavExitPortal">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
           <span class="nav-text">
-            <span>Trocar Gerência / Sair</span>
-            <span class="nav-sub">Bloquear painel e voltar</span>
+            <span>Sair / Encerrar Sessão</span>
+            <span class="nav-sub">Bloquear e voltar ao login</span>
           </span>
         </button>
       </div>
@@ -178,8 +292,8 @@
         </div>
 
         <div class="topbar-actions">
-          <button type="button" class="btn btn-sm" id="btnExitToPortal" title="Bloquear este painel e voltar ao portal das gerências">
-            ← Trocar Gerência
+          <button type="button" class="btn btn-sm" id="btnExitToPortal" title="Encerrar sessão e voltar à tela de login">
+            Sair
           </button>
           <span class="badge" id="accessModeBadge">Modo Local</span>
           <button type="button" class="btn btn-sm" id="btnInstallPwa" hidden>
@@ -189,9 +303,10 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
             PDF Mensal
           </button>
-          <button type="button" class="btn btn-icon" id="btnThemeToggle" aria-label="Alternar tema claro ou escuro" title="Alternar tema">
-            <svg id="themeIconSun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-            <svg id="themeIconMoon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <button type="button" class="theme-pill" id="btnThemeToggle" aria-label="Alternar tema claro ou escuro" title="Alternar tema">
+            <svg id="themeIconSun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            <svg id="themeIconMoon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            <span id="themeLabel">Escuro</span>
           </button>
           <button type="button" class="btn btn-primary btn-sm" id="btnTopNew">
             + Nova Formação
@@ -200,6 +315,7 @@
       </header>
 
       <main class="dashboard-body">
+        <div id="modulePainel" style="display:flex;flex-direction:column;gap:1.25rem;">
         <!-- Aviso de dados demonstrativos -->
         <div class="demo-banner hidden" id="demoBanner" role="status">
           <span>
@@ -410,6 +526,111 @@
             <span>Ajuste os filtros acima, clique em "+ Nova Formação" ou importe uma planilha Excel/CSV.</span>
           </div>
         </section>
+        </div>
+
+        <!-- ========================= MÓDULO: AGENDA INTELIGENTE DDPM ========================= -->
+        <div id="moduleAgenda" hidden style="display:flex;flex-direction:column;gap:1.25rem;">
+          <section class="agenda-stats-grid" aria-label="Resumo da Agenda DDPM">
+            <article class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Agendamentos no Mês</span>
+                <span class="kpi-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                </span>
+              </div>
+              <div class="kpi-value" id="agdKpiMes">0</div>
+              <div class="kpi-meta" id="agdKpiMesMeta">Formações de toda a DDPM</div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Público Estimado (Mês)</span>
+                <span class="kpi-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+                </span>
+              </div>
+              <div class="kpi-value" id="agdKpiPublico">0</div>
+              <div class="kpi-meta">Participantes previstos nas reservas</div>
+            </article>
+
+            <article class="kpi-card">
+              <div class="kpi-top">
+                <span class="kpi-label">Salas &amp; Laboratórios</span>
+                <span class="kpi-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l8-4 6 3v15"/></svg>
+                </span>
+              </div>
+              <div class="kpi-value" id="agdKpiSalas">0</div>
+              <div class="kpi-meta">Espaços ativos com proteção anti-conflito</div>
+            </article>
+          </section>
+
+          <section class="card" aria-label="Salas e Laboratórios da DDPM">
+            <div class="card-header">
+              <div>
+                <h2>Salas &amp; Laboratórios da DDPM</h2>
+                <p>Clique em um espaço para filtrar a agenda ou clique em "+ Agendar Sala / Lab" para reservar.</p>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="btnNewAgendaTop">+ Agendar Sala / Lab</button>
+            </div>
+            <div class="spaces-strip" id="spacesStrip"></div>
+          </section>
+
+          <section class="filter-bar" aria-label="Filtros da Agenda">
+            <div class="filter-field">
+              <label for="agdFilterSpace">Sala / Laboratório</label>
+              <select id="agdFilterSpace" class="select"></select>
+            </div>
+            <div class="filter-field">
+              <label for="agdFilterDdz">DDZ</label>
+              <select id="agdFilterDdz" class="select"></select>
+            </div>
+            <div class="filter-field">
+              <label for="agdFilterGerencia">Gerência</label>
+              <select id="agdFilterGerencia" class="select">
+                <option value="todas">Todas (GFC, GTE e DDPM)</option>
+                <option value="GFC">GFC — Pedagógica</option>
+                <option value="GTE">GTE — Tec. Educacional</option>
+                <option value="DDPM">Direção DDPM</option>
+              </select>
+            </div>
+            <div class="filter-field filter-search">
+              <label for="agdFilterSearch">Buscar tema, roteiro ou equipe</label>
+              <input id="agdFilterSearch" class="input" type="search" placeholder="Ex.: IA, Alfabetização, Maker..." />
+            </div>
+            <button type="button" class="btn btn-sm" id="btnAgdResetFilters">Limpar filtros</button>
+          </section>
+
+          <section class="agenda-layout">
+            <article class="card">
+              <div class="cal-toolbar">
+                <button type="button" class="btn btn-sm btn-icon" id="btnCalPrev" aria-label="Mês anterior">‹</button>
+                <h2 class="cal-title" id="calMonthLabel">Mês</h2>
+                <div class="row-actions">
+                  <button type="button" class="btn btn-sm" id="btnCalToday">Hoje</button>
+                  <button type="button" class="btn btn-sm btn-icon" id="btnCalNext" aria-label="Próximo mês">›</button>
+                </div>
+              </div>
+              <div class="chart-legend">
+                <span><i class="nav-dot dot-ddpm"></i>GFC</span>
+                <span><i class="nav-dot dot-gte"></i>GTE</span>
+                <span><i class="nav-dot dot-hub"></i>DDPM</span>
+              </div>
+              <div id="agendaCalendarGrid"></div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2 id="agendaListTitle">Formações Agendadas</h2>
+                  <p>Sincronizável com Google Agenda e e-mail institucional via Apps Script ou convite <code>.ics</code>.</p>
+                </div>
+                <button type="button" class="btn btn-sm hidden" id="btnAgdShowMonth">Ver mês todo</button>
+              </div>
+              <div class="agenda-events-list" id="agendaEventsList"></div>
+            </article>
+          </section>
+        </div>
       </main>
     </div>
   </div>
@@ -726,70 +947,152 @@
     </div>
   </dialog>
 
-  <!-- ========================= MODAL: PORTÃO DE ACESSO POR GERÊNCIA ========================= -->
-  <dialog class="modal" id="modalAccessGate" aria-labelledby="gateTitle">
+  <!-- ========================= MODAL: CONFIGURAR SERVIDOR (ADMIN) ========================= -->
+  <dialog class="modal" id="modalServerConfig" aria-labelledby="serverCfgTitle">
     <div class="modal-header">
       <div>
-        <div style="margin-bottom:0.35rem;"><span class="badge badge-hub" id="gateBadge">GERÊNCIA</span></div>
-        <h3 id="gateTitle">Acesso ao Painel</h3>
-        <p id="gateSubtitle">Autentique para abrir os indicadores desta gerência.</p>
+        <h3 id="serverCfgTitle">Configurar Conexão (Administrador)</h3>
+        <p>Informe a URL do Web App da planilha privada no Google Planilhas. Fica salva apenas neste navegador.</p>
       </div>
-      <button type="button" class="btn btn-icon btn-ghost" data-close-dialog="modalAccessGate" aria-label="Fechar janela">✕</button>
+      <button type="button" class="btn btn-icon btn-ghost" data-close-dialog="modalServerConfig" aria-label="Fechar janela">✕</button>
     </div>
-
     <div class="modal-body">
-      <div class="modal-tabs" role="tablist" aria-label="Forma de acesso">
-        <button type="button" role="tab" aria-selected="true" data-gate-tab="google">Acesso Credenciado (Google)</button>
-        <button type="button" role="tab" aria-selected="false" data-gate-tab="local">Modo Local (Offline / Testes)</button>
+      <div class="callout">
+        <strong>Dica de implantação:</strong>
+        <span>Para que toda a equipe não precise digitar esta URL, basta colá-la em <code>APPS_SCRIPT_URL</code> dentro do arquivo <code>assets/js/config.js</code> antes de publicar.</span>
       </div>
-
-      <div id="gatePanelGoogle">
-        <div class="callout" style="margin-bottom:0.75rem;">
-          <strong>Segurança real sem PHP:</strong>
-          <span>Informe a URL do Web App da planilha privada do Google Planilhas e o Token da sua gerência (configurado no Apps Script). O painel só é aberto se o Google confirmar as credenciais.</span>
-        </div>
-        <div class="form-grid">
-          <div class="field span-2">
-            <label for="gateEmail">E-mail institucional (identificação da sessão)</label>
-            <input id="gateEmail" class="input" type="email" placeholder="ex.: coordenacao.gfc@rede.edu.br" />
-          </div>
-          <div class="field span-2">
-            <label for="gateSheetsUrl">URL do Web App (Google Apps Script) *</label>
-            <input id="gateSheetsUrl" class="input" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
-          </div>
-          <div class="field span-2">
-            <label for="gateSheetsToken">Token de acesso da gerência / equipe</label>
-            <input id="gateSheetsToken" class="input" type="password" placeholder="Chave configurada no Apps Script (se houver)" />
-          </div>
-        </div>
+      <div class="field">
+        <label for="cfgServerUrl">URL do Web App (Google Apps Script)</label>
+        <input id="cfgServerUrl" class="input" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
       </div>
-
-      <div id="gatePanelLocal" class="hidden">
-        <div class="callout callout-warn" style="margin-bottom:0.75rem;">
-          <strong>Modo Local (sem conexão com Google Planilhas):</strong>
-          <span>Abre apenas os dados armazenados neste navegador (ou exemplos fictícios / backups <code>.sqlite</code> importados manualmente). Ideal para testes offline ou uso em computador único.</span>
-        </div>
-        <div class="field">
-          <label for="gateLocalUser">Seu nome ou setor (opcional — apenas identificação na sessão)</label>
-          <input id="gateLocalUser" class="input" type="text" placeholder="Ex.: Coordenação GFC ou Equipe GTE" />
-        </div>
+      <div class="field">
+        <label for="cfgServerToken">Token técnico opcional (se não usar aba Credenciados)</label>
+        <input id="cfgServerToken" class="input" type="password" placeholder="Opcional" />
       </div>
-
-      <div id="gateFeedback" class="gate-feedback hidden" role="alert"></div>
     </div>
-
     <div class="modal-footer">
-      <button type="button" class="btn" data-close-dialog="modalAccessGate">Cancelar</button>
-      <button type="button" class="btn btn-primary" id="btnGateConnectGoogle">Autenticar e Abrir Painel</button>
-      <button type="button" class="btn btn-primary hidden" id="btnGateEnterLocal">Entrar em Modo Local</button>
+      <button type="button" class="btn" data-close-dialog="modalServerConfig">Cancelar</button>
+      <button type="button" class="btn btn-primary" id="btnSaveServerCfg">Salvar Conexão</button>
     </div>
+  </dialog>
+
+  <!-- ========================= MODAL: AGENDAR SALA / LABORATÓRIO ========================= -->
+  <dialog class="modal modal-wide" id="modalAgendaEvent" aria-labelledby="modalAgendaTitle">
+    <form id="formAgendaEvent" novalidate>
+      <div class="modal-header">
+        <div>
+          <h3 id="modalAgendaTitle">Agendar Formação / Sala DDPM</h3>
+          <p>A Agenda Inteligente verifica conflitos de horário e capacidade automaticamente antes de reservar.</p>
+        </div>
+        <button type="button" class="btn btn-icon btn-ghost" data-close-dialog="modalAgendaEvent" aria-label="Fechar janela">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <input type="hidden" id="agdId" />
+        <input type="hidden" id="agdCalendarId" />
+
+        <div class="form-grid-meta">
+          <div class="field">
+            <label for="agdData">Data *</label>
+            <input id="agdData" class="input" type="date" required />
+          </div>
+          <div class="field">
+            <label for="agdHoraIni">Início *</label>
+            <input id="agdHoraIni" class="input" type="time" value="08:00" required />
+          </div>
+          <div class="field">
+            <label for="agdHoraFim">Término *</label>
+            <input id="agdHoraFim" class="input" type="time" value="12:00" required />
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="agdGerencia">Gerência *</label>
+            <select id="agdGerencia" class="select">
+              <option value="GFC">GFC — Formação Continuada (Pedagógica)</option>
+              <option value="GTE">GTE — Tecnologia Educacional</option>
+              <option value="DDPM">Direção DDPM (Integrada)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="agdEquipe">Equipe Formativa *</label>
+            <input id="agdEquipe" class="input" type="text" required placeholder="Ex.: GFC Alfabetização ou GTE / EFEX" />
+          </div>
+
+          <div class="field">
+            <label for="agdSala">Sala ou Laboratório *</label>
+            <select id="agdSala" class="select"></select>
+          </div>
+
+          <div class="form-grid" style="grid-template-columns: 1.25fr 0.75fr;">
+            <div class="field">
+              <label for="agdDdz">DDZ *</label>
+              <input id="agdDdz" class="input" list="ddzList" required placeholder="Ex.: DDZ Norte" />
+              <datalist id="ddzList"></datalist>
+            </div>
+            <div class="field">
+              <label for="agdQtd">Qtd. Estimada *</label>
+              <input id="agdQtd" class="input" type="number" min="1" step="1" value="30" required />
+            </div>
+          </div>
+
+          <div class="field span-2">
+            <label for="agdTema">Tema / Roteiro Formativo *</label>
+            <input id="agdTema" class="input" type="text" required placeholder="Ex.: Oficina de Cultura Digital e IA na Educação" />
+          </div>
+
+          <div class="field span-2">
+            <label for="agdRoteiro">Detalhes do Roteiro (opcional)</label>
+            <textarea id="agdRoteiro" class="textarea" placeholder="Etapas, recursos/equipamentos necessários (projetor, kits robótica, impressora 3D...)."></textarea>
+          </div>
+
+          <div class="field">
+            <label for="agdEmailSol">E-mail institucional do Solicitante *</label>
+            <input id="agdEmailSol" class="input" type="email" required placeholder="solicitante@rede.edu.br" />
+          </div>
+
+          <div class="field">
+            <label for="agdEmailEq">E-mail da DDPM / Equipe Formativa</label>
+            <input id="agdEmailEq" class="input" type="email" placeholder="ddpm@rede.edu.br" />
+          </div>
+
+          <div class="field">
+            <label for="agdStatus">Status da Reserva</label>
+            <select id="agdStatus" class="select">
+              <option value="agendado">Agendado</option>
+              <option value="confirmado">Confirmado</option>
+              <option value="realizado">Realizado</option>
+              <option value="cancelado">Cancelado</option>
+            </select>
+          </div>
+
+          <div class="field" style="justify-content:center;">
+            <label style="display:flex;align-items:center;gap:0.5rem;font-weight:600;cursor:pointer;margin-top:0.8rem;">
+              <input id="agdSendInvite" type="checkbox" checked />
+              <span>Enviar convite no Google Agenda e e-mail institucional</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="agendaSmartAlert" class="smart-alert is-ok" role="status"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn" data-close-dialog="modalAgendaEvent">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="btnSaveAgendaEvent">Confirmar Agendamento</button>
+      </div>
+    </form>
   </dialog>
 
   <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Scripts carregados em ordem sem ES Modules (100% compatível com file://) -->
+  <script src="./assets/js/config.js" defer></script>
   <script src="./assets/js/lgpd.js" defer></script>
   <script src="./assets/js/store.js" defer></script>
+  <script src="./assets/js/agenda.js" defer></script>
   <script src="./assets/js/charts.js" defer></script>
   <script src="./assets/js/sqlite-backup.js" defer></script>
   <script src="./assets/js/importers.js" defer></script>

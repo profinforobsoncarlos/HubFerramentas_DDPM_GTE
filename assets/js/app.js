@@ -1,7 +1,6 @@
 /* ==========================================================================
-   HUB DDPM & GTE — Controlador Principal da Interface
-   Filtros: Mensal, Bimestral, Trimestral, Semestral, Anual e Datas Livres
-   Frequência: Inscritos x Presentes + Cursistas Únicos (Anonimizados LGPD)
+   HUB DDPM — Controlador Principal da Interface
+   Login & Senha • Painel de Formações • Agenda Inteligente DDPM
    ========================================================================== */
 (function (global) {
   'use strict';
@@ -9,7 +8,7 @@
   const Hub = global.HubDDPM;
   const { escapeHtml, formatNumber, formatMonthLabel, formatDateBR } = Hub.utils;
   const { AUDIENCE_KEYS, AUDIENCE_META, AXIS_META, GERENCIAS } = Hub.constants;
-  const SESSION_KEY = 'hub_ddpm_gte_session_v1';
+  const SESSION_KEY = 'hub_ddpm_gte_session_v2';
 
   const MONTHS_OPTIONS = [
     ['01', 'Janeiro'], ['02', 'Fevereiro'], ['03', 'Março'], ['04', 'Abril'],
@@ -28,9 +27,13 @@
     ['1', '1º Semestre (Jan–Jun)'], ['2', '2º Semestre (Jul–Dez)']
   ];
 
+  const todayIso = new Date().toISOString().slice(0, 10);
+
   const state = {
     records: [],
     attendance: [],
+    agendaEvents: [],
+    activeModule: 'painel', // painel | agenda
     view: 'consolidado', // consolidado | ddpm_pedagogica | gte_te
     period: {
       type: 'todos',
@@ -42,19 +45,45 @@
       startDate: '',
       endDate: ''
     },
+    agendaFilter: {
+      month: todayIso.slice(0, 7),
+      selectedDate: '',
+      space: 'todos',
+      ddz: 'todas',
+      gerencia: 'todas',
+      busca: ''
+    },
     equipe: 'todas',
     busca: '',
     settings: Hub.store.loadSettings(),
     pendingImport: null,
     pendingAttendance: null,
     deferredInstallPrompt: null,
-    session: null,
-    gateGerenciaId: null
+    session: null
   };
 
   /* ------------------------- Helpers de UI ------------------------- */
   function $(id) {
     return document.getElementById(id);
+  }
+
+  function getHubConfig() {
+    return global.HUB_CONFIG || {
+      APPS_SCRIPT_URL: '',
+      ALLOW_LOCAL_DEMO: true,
+      DEFAULT_DDPM_EMAIL: 'ddpm@rede.edu.br',
+      SPACES: [],
+      DDZS: []
+    };
+  }
+
+  function getEffectiveServerUrl() {
+    return String(state.settings.sheetsUrl || getHubConfig().APPS_SCRIPT_URL || '').trim();
+  }
+
+  function getEffectiveToken() {
+    if (state.session && state.session.sessionToken) return state.session.sessionToken;
+    return String(state.settings.sheetsToken || '').trim();
   }
 
   function showToast(message, type) {
@@ -101,35 +130,52 @@
     const next = theme === 'dark' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', next);
     state.settings = Hub.store.saveSettings({ theme: next });
+
+    const labelText = next === 'dark' ? 'Claro' : 'Escuro';
     [
-      ['themeIconSun', 'themeIconMoon'],
-      ['portalThemeIconSun', 'portalThemeIconMoon']
-    ].forEach(([sunId, moonId]) => {
+      ['themeIconSun', 'themeIconMoon', 'themeLabel'],
+      ['loginThemeIconSun', 'loginThemeIconMoon', 'loginThemeLabel']
+    ].forEach(([sunId, moonId, lblId]) => {
       const sun = $(sunId);
       const moon = $(moonId);
+      const lbl = $(lblId);
       if (sun && moon) {
         sun.classList.toggle('hidden', next === 'dark');
         moon.classList.toggle('hidden', next !== 'dark');
       }
+      if (lbl) lbl.textContent = labelText;
     });
   }
 
-  /* ------------------- Portal & Trava por Gerência ------------------- */
+  function formatPct(val) {
+    if (val === null || val === undefined || Number.isNaN(Number(val))) return '—';
+    return `${Number(val).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+  }
+
+  function mapGerenciaCodeToId(code) {
+    const up = String(code || '').toUpperCase().trim();
+    if (up === 'GTE' || up === 'GTE_TE') return 'gte';
+    if (up === 'DDPM' || up === 'DDPM_DIRECAO' || up === 'CONSOLIDADO') return 'ddpm_direcao';
+    return 'gfc';
+  }
+
   function getGerenciaById(id) {
     return (GERENCIAS || []).find((g) => g.id === id) || null;
   }
 
+  function getGerenciaCode(gerId) {
+    if (gerId === 'gte') return 'GTE';
+    if (gerId === 'ddpm_direcao') return 'DDPM';
+    return 'GFC';
+  }
+
+  /* ------------------- Sessão & Tela de Login ------------------- */
   function saveSession(session) {
     state.session = session || null;
     try {
-      if (session) {
-        sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-      } else {
-        sessionStorage.removeItem(SESSION_KEY);
-      }
-    } catch (_) {
-      // ignora falha de sessionStorage
-    }
+      if (session) sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      else sessionStorage.removeItem(SESSION_KEY);
+    } catch (_) {}
   }
 
   function loadSession() {
@@ -145,74 +191,29 @@
     }
   }
 
-  function renderPortal() {
-    const grid = $('gerenciasGrid');
-    if (!grid) return;
+  function updateLoginScreenState() {
+    const url = getEffectiveServerUrl();
+    const statusEl = $('loginServerStatus');
+    if (statusEl) {
+      statusEl.textContent = url
+        ? '● Servidor Google conectado'
+        : '○ Servidor Google não configurado (use ⚙ ou Demo)';
+      statusEl.style.color = url ? 'var(--ok-text)' : 'var(--text-muted)';
+    }
 
-    grid.innerHTML = (GERENCIAS || []).map((ger) => {
-      const lockIcon = ger.enabled
-        ? '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Acesso credenciado</span>'
-        : '<span>Planejado</span>';
+    const demoBox = $('localDemoBox');
+    if (demoBox) {
+      demoBox.hidden = getHubConfig().ALLOW_LOCAL_DEMO === false;
+    }
 
-      if (!ger.enabled) {
-        return `
-          <div class="gerencia-card ${escapeHtml(ger.themeClass)}" aria-disabled="true">
-            <div class="ger-head">
-              <span class="ger-sigla">${escapeHtml(ger.sigla)}</span>
-              <span class="ger-lock">${lockIcon}</span>
-            </div>
-            <div>
-              <div class="ger-title">${escapeHtml(ger.nome)}</div>
-              <div class="ger-sub">${escapeHtml(ger.subtitulo)}</div>
-            </div>
-            <p class="ger-desc">${escapeHtml(ger.descricao)}</p>
-            <div class="ger-foot">
-              <span>Módulo reservado para expansão</span>
-            </div>
-          </div>
-        `;
-      }
-
-      return `
-        <button type="button" class="gerencia-card ${escapeHtml(ger.themeClass)}" data-gerencia-id="${escapeHtml(ger.id)}">
-          <div class="ger-head">
-            <span class="ger-sigla">${escapeHtml(ger.sigla)}</span>
-            <span class="ger-lock">${lockIcon}</span>
-          </div>
-          <div>
-            <div class="ger-title">${escapeHtml(ger.nome)}</div>
-            <div class="ger-sub">${escapeHtml(ger.subtitulo)}</div>
-          </div>
-          <p class="ger-desc">${escapeHtml(ger.descricao)}</p>
-          <div class="ger-foot">
-            <span>Entrar no painel ${escapeHtml(ger.sigla)}</span>
-            <span aria-hidden="true">→</span>
-          </div>
-        </button>
-      `;
-    }).join('');
-
-    grid.querySelectorAll('[data-gerencia-id]').forEach((card) => {
-      card.addEventListener('click', () => {
-        openAccessGate(card.getAttribute('data-gerencia-id'));
-      });
-    });
+    if (state.settings.googleClientEmailHint && $('loginEmail') && !$('loginEmail').value) {
+      $('loginEmail').value = state.settings.googleClientEmailHint;
+    }
   }
 
-  function switchGateTab(tabKey) {
-    document.querySelectorAll('[data-gate-tab]').forEach((btn) => {
-      btn.setAttribute('aria-selected', btn.getAttribute('data-gate-tab') === tabKey ? 'true' : 'false');
-    });
-    $('gatePanelGoogle').classList.toggle('hidden', tabKey !== 'google');
-    $('gatePanelLocal').classList.toggle('hidden', tabKey !== 'local');
-    $('btnGateConnectGoogle').classList.toggle('hidden', tabKey !== 'google');
-    $('btnGateEnterLocal').classList.toggle('hidden', tabKey !== 'local');
-    $('gateFeedback').classList.add('hidden');
-    $('gateFeedback').textContent = '';
-  }
-
-  function setGateFeedback(msg) {
-    const el = $('gateFeedback');
+  function setLoginFeedback(msg) {
+    const el = $('loginFeedback');
+    if (!el) return;
     if (!msg) {
       el.classList.add('hidden');
       el.textContent = '';
@@ -220,27 +221,6 @@
     }
     el.textContent = msg;
     el.classList.remove('hidden');
-  }
-
-  function openAccessGate(gerenciaId) {
-    const ger = getGerenciaById(gerenciaId);
-    if (!ger || !ger.enabled) return;
-    state.gateGerenciaId = ger.id;
-
-    const badge = $('gateBadge');
-    badge.textContent = ger.sigla;
-    badge.className = `badge ${ger.id === 'gfc' ? 'badge-ddpm' : (ger.id === 'gte' ? 'badge-gte' : 'badge-hub')}`;
-    $('gateTitle').textContent = `Acesso — ${ger.nome}`;
-    $('gateSubtitle').textContent = ger.subtitulo;
-
-    $('gateEmail').value = state.settings.googleClientEmailHint || '';
-    $('gateSheetsUrl').value = state.settings.sheetsUrl || '';
-    $('gateSheetsToken').value = state.settings.sheetsToken || '';
-    $('gateLocalUser').value = state.settings.googleClientEmailHint || '';
-
-    switchGateTab('google');
-    setGateFeedback('');
-    openDialog('modalAccessGate');
   }
 
   function applyGerenciaScopeUI() {
@@ -256,103 +236,133 @@
     if (tabsWrap) {
       tabsWrap.classList.toggle('hidden', allowed.length <= 1);
     }
+
+    // Na sidebar, se a gerência só tem 1 visão e estamos no painel, deixa limpo
+    const sideViews = $('sidebarViewsGroup');
+    if (sideViews) {
+      sideViews.classList.toggle('hidden', state.activeModule !== 'painel' || allowed.length <= 1);
+    }
   }
 
-  async function enterGerenciaSession(sessionInfo) {
+  function enterSession(sessionInfo) {
     const ger = getGerenciaById(sessionInfo.gerenciaId);
     if (!ger || !ger.enabled) return;
 
     saveSession({
       gerenciaId: ger.id,
+      gerenciaCode: getGerenciaCode(ger.id),
       mode: sessionInfo.mode || 'local',
       email: sessionInfo.email || '',
+      nome: sessionInfo.nome || '',
+      sessionToken: sessionInfo.sessionToken || '',
       enteredAt: new Date().toISOString()
     });
 
     state.view = ger.view;
     state.equipe = 'todas';
+    state.activeModule = 'painel';
 
-    $('portalScreen').hidden = true;
+    $('loginScreen').hidden = true;
     $('appShell').hidden = false;
+    setLoginFeedback('');
+    const pwd = $('loginPassword');
+    if (pwd) pwd.value = '';
 
-    applyGerenciaScopeUI();
-    renderAll();
+    switchModule('painel');
   }
 
-  function lockAndReturnToPortal() {
+  function lockAndLogout() {
     saveSession(null);
     setSidebarOpen(false);
     $('appShell').hidden = true;
-    $('portalScreen').hidden = false;
-    state.gateGerenciaId = null;
+    $('loginScreen').hidden = false;
     state.busca = '';
     const searchInput = $('filterSearch');
     if (searchInput) searchInput.value = '';
-    showToast('Painel bloqueado. Sessão encerrada com segurança.', 'ok');
+    updateLoginScreenState();
+    showToast('Sessão encerrada com segurança.', 'ok');
   }
 
-  function formatPct(val) {
-    if (val === null || val === undefined || Number.isNaN(Number(val))) return '—';
-    return `${Number(val).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+  /* ------------------- Alternância de Módulos ------------------- */
+  function switchModule(modName) {
+    state.activeModule = modName === 'agenda' ? 'agenda' : 'painel';
+    const isAgenda = state.activeModule === 'agenda';
+
+    $('modulePainel').hidden = isAgenda;
+    $('moduleAgenda').hidden = !isAgenda;
+
+    $('btnModulePainel').classList.toggle('is-active', !isAgenda);
+    $('btnModulePainel').setAttribute('aria-pressed', !isAgenda ? 'true' : 'false');
+    $('btnModuleAgenda').classList.toggle('is-active', isAgenda);
+    $('btnModuleAgenda').setAttribute('aria-pressed', isAgenda ? 'true' : 'false');
+
+    $('btnTopNew').textContent = isAgenda ? '+ Agendar Sala / Lab' : '+ Nova Formação';
+    $('btnPrintReport').hidden = isAgenda;
+
+    applyGerenciaScopeUI();
+    setSidebarOpen(false);
+    renderAll();
   }
 
-  /* ------------------------- Renderização ------------------------- */
+  /* ------------------------- Renderização do Painel ------------------------- */
   function renderViewHeader() {
-    document.documentElement.setAttribute('data-view', state.view);
+    const isAgenda = state.activeModule === 'agenda';
+    document.documentElement.setAttribute('data-view', isAgenda ? 'consolidado' : state.view);
 
-    const titles = {
-      consolidado: {
-        title: 'Direção DDPM — Consolidado',
-        sub: 'Soma institucional das formações da GFC (pedagógicas) com a GTE (Tecnologia Educacional).'
-      },
-      ddpm_pedagogica: {
-        title: 'GFC • Formação Pedagógica',
-        sub: 'Gerência de Formação Continuada e demais equipes pedagógicas da DDPM (exceto TE/GTE).'
-      },
-      gte_te: {
-        title: 'GTE • Tecnologia Educacional (TE)',
-        sub: 'Gerência de Tecnologia Educacional — formações em cultura digital, EFEX, STEAM, robótica e inovação.'
-      }
-    };
-
-    const meta = titles[state.view] || titles.consolidado;
-    $('pageTitle').textContent = meta.title;
-    $('pageSubtitle').textContent = meta.sub;
+    if (isAgenda) {
+      $('pageTitle').textContent = 'Agenda Inteligente DDPM';
+      $('pageSubtitle').textContent = 'Agendamento de salas e laboratórios para toda a DDPM com prevenção de conflitos e envio por e-mail / Google Agenda.';
+    } else {
+      const titles = {
+        consolidado: {
+          title: 'Direção DDPM — Consolidado',
+          sub: 'Soma institucional das formações da GFC (pedagógicas) com a GTE (Tecnologia Educacional).'
+        },
+        ddpm_pedagogica: {
+          title: 'GFC • Formação Pedagógica',
+          sub: 'Gerência de Formação Continuada e demais equipes pedagógicas da DDPM (exceto TE/GTE).'
+        },
+        gte_te: {
+          title: 'GTE • Tecnologia Educacional (TE)',
+          sub: 'Gerência de Tecnologia Educacional — formações em cultura digital, EFEX, STEAM, robótica e inovação.'
+        }
+      };
+      const meta = titles[state.view] || titles.consolidado;
+      $('pageTitle').textContent = meta.title;
+      $('pageSubtitle').textContent = meta.sub;
+    }
 
     document.querySelectorAll('[data-view-btn]').forEach((btn) => {
       const isMatch = btn.getAttribute('data-view-btn') === state.view;
       btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
     });
 
-    // Contadores na sidebar considerando o período selecionado
     const periodScope = Hub.store.filterRecords(state.records, { period: state.period });
-    const ddpmCount = periodScope.filter((r) => r.eixo === 'ddpm_pedagogica').length;
-    const gteCount = periodScope.filter((r) => r.eixo === 'gte_te').length;
     $('navCountConsolidado').textContent = String(periodScope.length);
-    $('navCountDdpm').textContent = String(ddpmCount);
-    $('navCountGte').textContent = String(gteCount);
+    $('navCountDdpm').textContent = String(periodScope.filter((r) => r.eixo === 'ddpm_pedagogica').length);
+    $('navCountGte').textContent = String(periodScope.filter((r) => r.eixo === 'gte_te').length);
 
-    // Selo de modo de acesso
+    const activeAgendaCount = state.agendaEvents.filter((e) => e.status !== 'cancelado').length;
+    $('navCountAgenda').textContent = String(activeAgendaCount);
+
     const accessBadge = $('accessModeBadge');
     const ger = state.session ? getGerenciaById(state.session.gerenciaId) : null;
     const gerPrefix = ger ? `${ger.sigla} • ` : '';
+    const userLabel = state.session && (state.session.nome || state.session.email);
+
     if (state.session && state.session.mode === 'google') {
-      accessBadge.textContent = `${gerPrefix}Google Credenciado`;
+      accessBadge.textContent = `${gerPrefix}${userLabel || 'Google Credenciado'}`;
       accessBadge.className = 'badge badge-gte';
-    } else if (state.session && state.session.email) {
-      accessBadge.textContent = `${gerPrefix}${state.session.email}`;
+    } else if (state.session) {
+      accessBadge.textContent = `${gerPrefix}Demo Local`;
       accessBadge.className = 'badge badge-hub';
-    } else if (state.settings.sheetsUrl) {
-      accessBadge.textContent = `${gerPrefix}Google Conectado`;
-      accessBadge.className = 'badge badge-gte';
     } else {
-      accessBadge.textContent = `${gerPrefix}Modo Local`;
+      accessBadge.textContent = 'Modo Local';
       accessBadge.className = 'badge';
     }
 
-    // Banner demo
     const hasDemo = state.records.some((r) => r.origem === 'demo');
-    $('demoBanner').classList.toggle('hidden', !hasDemo);
+    $('demoBanner').classList.toggle('hidden', !hasDemo || isAgenda);
 
     const engineName = Hub.store.getStorageEngine() === 'indexeddb' ? 'IndexedDB (Local)' : 'localStorage (Local)';
     $('storageEngineLabel').textContent = `Armazenamento: ${engineName}`;
@@ -363,9 +373,7 @@
     $('filterPeriodType').value = type;
 
     const years = Hub.store.getAvailableYears(state.records);
-    if (!years.includes(state.period.year)) {
-      state.period.year = years[0];
-    }
+    if (!years.includes(state.period.year)) state.period.year = years[0];
 
     const showYear = ['mensal', 'bimestral', 'trimestral', 'semestral', 'anual'].includes(type);
     const showSub = ['mensal', 'bimestral', 'trimestral', 'semestral'].includes(type);
@@ -440,7 +448,7 @@
     tbody.innerHTML = filtered.map((rec) => {
       const isGte = rec.eixo === 'gte_te';
       const badgeClass = isGte ? 'badge-gte' : 'badge-ddpm';
-      const axisLabel = isGte ? 'GTE (TE)' : 'DDPM Pedag.';
+      const axisLabel = isGte ? 'GTE (TE)' : 'GFC Pedag.';
 
       const chips = AUDIENCE_KEYS
         .filter((k) => Number(rec.publico[k]) > 0)
@@ -500,8 +508,7 @@
         const id = btn.getAttribute('data-delete-id');
         const rec = state.records.find((r) => r.id === id);
         if (!rec) return;
-        const ok = global.confirm(`Excluir o registro "${rec.titulo}"? Esta ação não pode ser desfeita.`);
-        if (!ok) return;
+        if (!global.confirm(`Excluir o registro "${rec.titulo}"? Esta ação não pode ser desfeita.`)) return;
         state.records = await Hub.store.deleteRecord(state.records, id);
         renderAll();
         showToast('Formação removida da base local.', 'ok');
@@ -509,10 +516,8 @@
     });
   }
 
-  function renderAll() {
-    renderViewHeader();
+  function renderDashboard() {
     renderPeriodControls();
-    renderLgpdBadge();
 
     const filtered = Hub.store.filterRecords(state.records, {
       view: state.view,
@@ -523,7 +528,6 @@
 
     const metrics = Hub.store.computeMetrics(filtered, state.attendance);
 
-    // KPIs
     $('kpiFormacoes').textContent = formatNumber(metrics.totalFormacoes);
     $('kpiFormacoesMeta').textContent = `${formatNumber(metrics.totalHoras)} h acumuladas`;
 
@@ -540,7 +544,6 @@
     $('kpiLocais').textContent = formatNumber(metrics.locaisUnicos);
     $('kpiLocaisMeta').textContent = `${formatNumber(metrics.formadoresUnicos)} formador(es) • ${formatNumber(metrics.equipesUnicas)} equipe(s)`;
 
-    // Comparativo DDPM vs GTE (apenas na visão consolidada)
     const compareSection = $('axisCompareSection');
     if (state.view === 'consolidado') {
       compareSection.classList.remove('hidden');
@@ -549,9 +552,9 @@
         state.equipe = 'todas';
         renderAll();
       });
-      $('monthlyChartSubtitle').textContent = 'Comparação mês a mês entre DDPM Pedagógica (GFC e equipes) e GTE (TE).';
+      $('monthlyChartSubtitle').textContent = 'Comparação mês a mês entre GFC (Formação Pedagógica) e GTE (TE).';
       $('monthlyChartLegend').innerHTML = `
-        <span><i class="nav-dot dot-ddpm"></i>DDPM Pedagógica</span>
+        <span><i class="nav-dot dot-ddpm"></i>GFC Pedagógica</span>
         <span><i class="nav-dot dot-gte"></i>GTE (TE)</span>
       `;
     } else {
@@ -562,7 +565,7 @@
         : 'Evolução mensal exclusiva das formações pedagógicas (GFC e demais equipes DDPM).';
       $('monthlyChartLegend').innerHTML = isGte
         ? `<span><i class="nav-dot dot-gte"></i>GTE • Tecnologia Educacional</span>`
-        : `<span><i class="nav-dot dot-ddpm"></i>DDPM • Formação Pedagógica</span>`;
+        : `<span><i class="nav-dot dot-ddpm"></i>GFC • Formação Pedagógica</span>`;
     }
 
     Hub.charts.renderMonthlyChart($('monthlyChartContainer'), metrics.monthly, state.view);
@@ -572,7 +575,383 @@
     renderTable(filtered);
   }
 
-  /* ------------------- Modal: Cadastro / Edição ------------------- */
+  /* ------------------- Renderização da Agenda Inteligente ------------------- */
+  function populateAgendaSelects() {
+    const spaces = Hub.agenda.getSpaces();
+    const ddzs = Hub.agenda.getDdzs();
+
+    $('agdFilterSpace').innerHTML = `<option value="todos">Todas as salas / labs</option>` +
+      spaces.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.nome)} (${s.capacidade})</option>`).join('');
+
+    $('agdSala').innerHTML = spaces
+      .map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.nome)} — cap. ${s.capacidade} (${escapeHtml(s.tipo)})</option>`)
+      .join('');
+
+    const ddzSet = new Set(ddzs);
+    state.agendaEvents.forEach((e) => { if (e.ddz) ddzSet.add(e.ddz); });
+    const allDdzs = Array.from(ddzSet);
+
+    $('agdFilterDdz').innerHTML = `<option value="todas">Todas as DDZs</option>` +
+      allDdzs.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+
+    $('ddzList').innerHTML = ddzs.map((d) => `<option value="${escapeHtml(d)}"></option>`).join('');
+  }
+
+  function getFilteredAgendaEvents({ ignoreDate } = {}) {
+    const af = state.agendaFilter;
+    const q = Hub.utils.normalizeText(af.busca);
+    return state.agendaEvents.filter((ev) => {
+      if (af.space !== 'todos' && ev.sala_id !== af.space) return false;
+      if (af.ddz !== 'todas' && ev.ddz !== af.ddz) return false;
+      if (af.gerencia !== 'todas' && ev.gerencia !== af.gerencia) return false;
+      if (!ignoreDate) {
+        if (af.selectedDate) {
+          if (ev.data !== af.selectedDate) return false;
+        } else if (ev.data.slice(0, 7) !== af.month) {
+          return false;
+        }
+      }
+      if (q) {
+        const hay = Hub.utils.normalizeText(`${ev.tema_roteiro} ${ev.roteiro_detalhes} ${ev.equipe_formativa} ${ev.sala_nome} ${ev.ddz}`);
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderAgenda() {
+    populateAgendaSelects();
+
+    const af = state.agendaFilter;
+    $('agdFilterSpace').value = af.space;
+    $('agdFilterDdz').value = af.ddz;
+    $('agdFilterGerencia').value = af.gerencia;
+
+    const monthEvents = state.agendaEvents.filter((ev) => ev.status !== 'cancelado' && ev.data.slice(0, 7) === af.month);
+    const totalEst = monthEvents.reduce((acc, ev) => acc + (Number(ev.qtd_estimada) || 0), 0);
+    const spaces = Hub.agenda.getSpaces();
+
+    $('agdKpiMes').textContent = formatNumber(monthEvents.length);
+    $('agdKpiMesMeta').textContent = `Em ${formatMonthLabel(af.month, true)}`;
+    $('agdKpiPublico').textContent = formatNumber(totalEst);
+    $('agdKpiSalas').textContent = formatNumber(spaces.filter((s) => s.id !== 'externo_online').length);
+
+    // Faixa de Salas & Laboratórios
+    const strip = $('spacesStrip');
+    strip.innerHTML = spaces.map((sp) => {
+      const count = monthEvents.filter((e) => e.sala_id === sp.id).length;
+      const isActive = af.space === sp.id;
+      return `
+        <button type="button" class="space-chip${isActive ? ' is-active' : ''}" data-space-filter="${escapeHtml(sp.id)}">
+          <span class="sp-name">${escapeHtml(sp.nome)}</span>
+          <span class="sp-meta">
+            <span>Cap.: ${sp.id === 'externo_online' ? 'livre' : sp.capacidade}</span>
+            <span>${count} res./mês</span>
+          </span>
+        </button>
+      `;
+    }).join('');
+    strip.querySelectorAll('[data-space-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sid = btn.getAttribute('data-space-filter');
+        state.agendaFilter.space = state.agendaFilter.space === sid ? 'todos' : sid;
+        renderAgenda();
+      });
+    });
+
+    // Calendário mensal (aplica filtros de sala/DDZ/gerência/busca, mas não o dia)
+    const calEvents = getFilteredAgendaEvents({ ignoreDate: true });
+    $('calMonthLabel').textContent = formatMonthLabel(af.month, true);
+    Hub.agenda.renderCalendarGrid($('agendaCalendarGrid'), calEvents, af.month, af.selectedDate, (isoDate) => {
+      state.agendaFilter.selectedDate = state.agendaFilter.selectedDate === isoDate ? '' : isoDate;
+      renderAgenda();
+    });
+
+    // Lista de eventos
+    const listEvents = getFilteredAgendaEvents({ ignoreDate: false });
+    $('agendaListTitle').textContent = af.selectedDate
+      ? `Agendamentos de ${formatDateBR(af.selectedDate)}`
+      : `Agendamentos de ${formatMonthLabel(af.month, true)}`;
+    $('btnAgdShowMonth').classList.toggle('hidden', !af.selectedDate);
+
+    const listContainer = $('agendaEventsList');
+    if (listEvents.length === 0) {
+      listContainer.innerHTML = `
+        <div class="empty-state">
+          <strong>Nenhuma formação agendada para este filtro.</strong>
+          <span>Clique em "+ Agendar Sala / Lab" para reservar um espaço da DDPM.</span>
+        </div>
+      `;
+      return;
+    }
+
+    listContainer.innerHTML = listEvents.map((ev) => {
+      const cls = ev.status === 'cancelado'
+        ? 'ev-cancelado'
+        : (ev.gerencia === 'GTE' ? 'ev-gte' : (ev.gerencia === 'DDPM' ? 'ev-ddpm' : 'ev-gfc'));
+      const badgeCls = ev.gerencia === 'GTE' ? 'badge-gte' : (ev.gerencia === 'DDPM' ? 'badge-hub' : 'badge-ddpm');
+      const statusBadge = {
+        agendado: '<span class="badge">Agendado</span>',
+        confirmado: '<span class="badge badge-ok">Confirmado</span>',
+        realizado: '<span class="badge badge-hub">Realizado</span>',
+        cancelado: '<span class="badge badge-danger">Cancelado</span>'
+      }[ev.status] || '';
+
+      return `
+        <article class="agenda-event-card ${cls}">
+          <div class="ev-head">
+            <div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;">
+              <span class="badge ${badgeCls}">${escapeHtml(ev.gerencia)}</span>
+              ${statusBadge}
+              <span class="chip">${escapeHtml(formatDateBR(ev.data))} • ${escapeHtml(ev.hora_inicio)}–${escapeHtml(ev.hora_fim)}</span>
+            </div>
+            ${ev.calendar_event_id ? '<span class="badge badge-ok" title="Sincronizado com Google Agenda">📅 Google Agenda</span>' : ''}
+          </div>
+          <div class="ev-title">${escapeHtml(ev.tema_roteiro)}</div>
+          <div class="ev-meta">
+            <span class="chip">🏫 ${escapeHtml(ev.sala_nome)}</span>
+            <span class="chip">👥 ${formatNumber(ev.qtd_estimada)} est.</span>
+            <span class="chip">📍 ${escapeHtml(ev.ddz)}</span>
+            <span class="chip">🎓 ${escapeHtml(ev.equipe_formativa)}</span>
+          </div>
+          ${ev.roteiro_detalhes ? `<div class="ev-roteiro">${escapeHtml(ev.roteiro_detalhes)}</div>` : ''}
+          <div class="ev-meta">
+            <span>Solicitante: <strong>${escapeHtml(ev.email_solicitante || '—')}</strong></span>
+            ${ev.email_equipe ? `<span>• Equipe/DDPM: <strong>${escapeHtml(ev.email_equipe)}</strong></span>` : ''}
+          </div>
+          <div class="ev-actions">
+            <button type="button" class="btn btn-sm" data-agd-edit="${escapeHtml(ev.id)}">Editar</button>
+            <button type="button" class="btn btn-sm" data-agd-ics="${escapeHtml(ev.id)}">Convite .ics</button>
+            <button type="button" class="btn btn-sm" data-agd-record="${escapeHtml(ev.id)}">Registrar no Painel</button>
+            <button type="button" class="btn btn-sm btn-ghost" data-agd-del="${escapeHtml(ev.id)}" style="color:var(--danger-text);">Excluir</button>
+          </div>
+        </article>
+      `;
+    }).join('');
+
+    listContainer.querySelectorAll('[data-agd-edit]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const ev = state.agendaEvents.find((x) => x.id === b.getAttribute('data-agd-edit'));
+        if (ev) openAgendaModal(ev);
+      });
+    });
+    listContainer.querySelectorAll('[data-agd-ics]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const ev = state.agendaEvents.find((x) => x.id === b.getAttribute('data-agd-ics'));
+        if (ev) {
+          Hub.agenda.downloadICS(ev);
+          showToast('Convite .ics baixado (compatível com Google Agenda e Outlook).', 'ok');
+        }
+      });
+    });
+    listContainer.querySelectorAll('[data-agd-record]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const ev = state.agendaEvents.find((x) => x.id === b.getAttribute('data-agd-record'));
+        if (!ev) return;
+        const draft = {
+          eixo: ev.eixo,
+          equipe: ev.equipe_formativa,
+          titulo: ev.tema_roteiro,
+          local: ev.sala_nome,
+          formador: ev.equipe_formativa,
+          data: ev.data,
+          carga_horaria: 4,
+          inscritos: ev.qtd_estimada,
+          publico: { professores: 0, pedagogos: 0, gestores: 0, tecnicos_adm: 0, estudantes: 0, comunidade_outros: 0 },
+          origem: 'manual',
+          observacoes: `Origem Agenda DDPM (${ev.ddz}). ${ev.roteiro_detalhes ? ev.roteiro_detalhes.slice(0, 180) : ''}`
+        };
+        openFormationModal(draft, { isNewDraft: true, customTitle: 'Registrar Formação Realizada (da Agenda)' });
+      });
+    });
+    listContainer.querySelectorAll('[data-agd-del]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const id = b.getAttribute('data-agd-del');
+        const ev = state.agendaEvents.find((x) => x.id === id);
+        if (!ev) return;
+        if (!global.confirm(`Cancelar/excluir o agendamento "${ev.tema_roteiro}"?`)) return;
+        state.agendaEvents = Hub.agenda.remove(state.agendaEvents, id);
+        const url = getEffectiveServerUrl();
+        if (url && state.session && state.session.mode === 'google') {
+          Hub.importers.deleteAgendaEventInGoogle(url, getEffectiveToken(), id).catch(() => {});
+        }
+        renderAll();
+        showToast('Agendamento removido.', 'ok');
+      });
+    });
+  }
+
+  /* ------------------- Modal: Agendar Sala / Laboratório ------------------- */
+  function readAgendaFormCandidate() {
+    const salaId = $('agdSala').value;
+    const sp = Hub.agenda.getSpaceById(salaId);
+    return {
+      id: $('agdId').value || '',
+      data: $('agdData').value || todayIso,
+      hora_inicio: $('agdHoraIni').value || '08:00',
+      hora_fim: $('agdHoraFim').value || '12:00',
+      gerencia: $('agdGerencia').value || 'GFC',
+      equipe_formativa: $('agdEquipe').value.trim(),
+      sala_id: salaId,
+      sala_nome: sp ? sp.nome : salaId,
+      ddz: $('agdDdz').value.trim(),
+      qtd_estimada: Hub.utils.toNonNegInt($('agdQtd').value),
+      tema_roteiro: $('agdTema').value.trim(),
+      roteiro_detalhes: $('agdRoteiro').value.trim(),
+      email_solicitante: $('agdEmailSol').value.trim(),
+      email_equipe: $('agdEmailEq').value.trim(),
+      status: $('agdStatus').value || 'agendado',
+      calendar_event_id: $('agdCalendarId').value || ''
+    };
+  }
+
+  function updateAgendaSmartAlert() {
+    const box = $('agendaSmartAlert');
+    const cand = readAgendaFormCandidate();
+    const saveBtn = $('btnSaveAgendaEvent');
+
+    if (cand.hora_fim <= cand.hora_inicio) {
+      box.className = 'smart-alert is-danger';
+      box.innerHTML = '<strong>Horário inválido:</strong> o término precisa ser posterior ao início.';
+      saveBtn.disabled = true;
+      return;
+    }
+
+    const conflict = Hub.agenda.detectConflict(state.agendaEvents, cand);
+    const cap = Hub.agenda.checkCapacity(cand.sala_id, cand.qtd_estimada);
+    const freeSpaces = Hub.agenda.suggestFreeSpaces(state.agendaEvents, {
+      data: cand.data,
+      hora_inicio: cand.hora_inicio,
+      hora_fim: cand.hora_fim,
+      qtd_estimada: cand.qtd_estimada,
+      excludeId: cand.id
+    });
+
+    const renderFreeButtons = (list) => list.slice(0, 4).map((sp) => `
+      <button type="button" class="free-space-btn" data-pick-space="${escapeHtml(sp.id)}">
+        ${escapeHtml(sp.nome)} (${sp.capacidade} lug.${sp.cabeTodos ? '' : ' • menor'})
+      </button>
+    `).join('');
+
+    if (conflict) {
+      saveBtn.disabled = true;
+      box.className = 'smart-alert is-danger';
+      box.innerHTML = `
+        <strong>Conflito detectado em ${escapeHtml(cand.sala_nome)}!</strong>
+        <span>Já existe a formação <em>"${escapeHtml(conflict.tema_roteiro)}"</em> (${escapeHtml(conflict.gerencia)}) das <strong>${escapeHtml(conflict.hora_inicio)} às ${escapeHtml(conflict.hora_fim)}</strong>.</span>
+        ${freeSpaces.length > 0
+          ? `<span><strong>Salas livres sugeridas neste horário:</strong></span><div class="free-spaces-row">${renderFreeButtons(freeSpaces)}</div>`
+          : '<span>Nenhuma sala física livre neste horário — escolha outro horário ou "Ambiente Virtual / Escola Externa".</span>'}
+      `;
+    } else if (!cap.ok) {
+      saveBtn.disabled = false;
+      const biggerFree = freeSpaces.filter((s) => s.cabeTodos && s.id !== cand.sala_id);
+      box.className = 'smart-alert is-warn';
+      box.innerHTML = `
+        <strong>Alerta de capacidade:</strong>
+        <span>A sala selecionada comporta <strong>${cap.capacidade}</strong> pessoas, mas você informou <strong>${cand.qtd_estimada}</strong> (+${cap.excesso} acima da lotação).</span>
+        ${biggerFree.length > 0
+          ? `<span><strong>Espaços maiores livres neste horário:</strong></span><div class="free-spaces-row">${renderFreeButtons(biggerFree)}</div>`
+          : ''}
+      `;
+    } else {
+      saveBtn.disabled = false;
+      box.className = 'smart-alert is-ok';
+      box.innerHTML = `
+        <strong>✅ Horário e espaço disponíveis!</strong>
+        <span>${escapeHtml(cand.sala_nome)} está livre em ${escapeHtml(formatDateBR(cand.data))} (${escapeHtml(cand.hora_inicio)}–${escapeHtml(cand.hora_fim)}) e comporta ${cand.qtd_estimada > 0 ? `${cand.qtd_estimada} participante(s)` : 'o público previsto'}.</span>
+      `;
+    }
+
+    box.querySelectorAll('[data-pick-space]').forEach((b) => {
+      b.addEventListener('click', () => {
+        $('agdSala').value = b.getAttribute('data-pick-space');
+        updateAgendaSmartAlert();
+      });
+    });
+  }
+
+  function openAgendaModal(ev) {
+    populateAgendaSelects();
+    const isEdit = Boolean(ev && ev.id);
+    const defaultGer = state.session ? state.session.gerenciaCode : 'GFC';
+
+    $('modalAgendaTitle').textContent = isEdit ? 'Editar Agendamento' : 'Agendar Formação / Sala DDPM';
+    $('agdId').value = isEdit ? ev.id : '';
+    $('agdCalendarId').value = isEdit ? (ev.calendar_event_id || '') : '';
+    $('agdData').value = (ev && ev.data) || state.agendaFilter.selectedDate || todayIso;
+    $('agdHoraIni').value = (ev && ev.hora_inicio) || '08:00';
+    $('agdHoraFim').value = (ev && ev.hora_fim) || '12:00';
+    $('agdGerencia').value = (ev && ev.gerencia) || defaultGer;
+    $('agdEquipe').value = (ev && ev.equipe_formativa) || '';
+    $('agdSala').value = (ev && ev.sala_id) || (Hub.agenda.getSpaces()[0] ? Hub.agenda.getSpaces()[0].id : 'sala_01');
+    $('agdDdz').value = (ev && ev.ddz) || 'DDZ Norte';
+    $('agdQtd').value = ev && ev.qtd_estimada ? ev.qtd_estimada : 30;
+    $('agdTema').value = (ev && ev.tema_roteiro) || '';
+    $('agdRoteiro').value = (ev && ev.roteiro_detalhes) || '';
+    $('agdEmailSol').value = (ev && ev.email_solicitante) || (state.session && state.session.email) || '';
+    $('agdEmailEq').value = (ev && ev.email_equipe) || getHubConfig().DEFAULT_DDPM_EMAIL || 'ddpm@rede.edu.br';
+    $('agdStatus').value = (ev && ev.status) || 'agendado';
+    $('agdSendInvite').checked = true;
+
+    updateAgendaSmartAlert();
+    openDialog('modalAgendaEvent');
+  }
+
+  async function handleSaveAgenda(event) {
+    event.preventDefault();
+    const cand = readAgendaFormCandidate();
+    if (!cand.tema_roteiro || !cand.equipe_formativa || !cand.ddz || !cand.email_solicitante) {
+      showToast('Preencha Equipe Formativa, DDZ, Tema/Roteiro e E-mail do Solicitante.', 'warn');
+      return;
+    }
+
+    const conflict = Hub.agenda.detectConflict(state.agendaEvents, cand);
+    if (conflict) {
+      showToast(`Conflito em ${cand.sala_nome}: escolha outra sala ou horário.`, 'error');
+      updateAgendaSmartAlert();
+      return;
+    }
+
+    cand.id = cand.id || Hub.utils.generateId('agd');
+    cand.eixo = cand.gerencia === 'GTE' ? 'gte_te' : 'ddpm_pedagogica';
+    const sendInvite = $('agdSendInvite').checked;
+
+    const url = getEffectiveServerUrl();
+    if (url && state.session && state.session.mode === 'google') {
+      try {
+        showToast('Salvando e sincronizando com Google Agenda...', '');
+        const res = await Hub.importers.pushAgendaEventToGoogle(url, getEffectiveToken(), cand, sendInvite);
+        if (res.calendar_event_id) cand.calendar_event_id = res.calendar_event_id;
+        showToast(
+          `Agendamento salvo!${res.calendar_synced ? ' Convite no Google Agenda enviado.' : ''}${res.email_sent ? ' E-mail institucional enviado.' : ''}`,
+          'ok'
+        );
+      } catch (err) {
+        showToast(err.message || 'Erro ao sincronizar agenda no servidor.', 'error');
+        return;
+      }
+    } else {
+      showToast('Agendamento salvo localmente! Use o botão "Convite .ics" para enviar ao Google Agenda/Outlook.', 'ok');
+    }
+
+    state.agendaEvents = Hub.agenda.upsert(state.agendaEvents, cand);
+    state.agendaFilter.month = cand.data.slice(0, 7);
+    closeDialog('modalAgendaEvent');
+    renderAll();
+  }
+
+  function renderAll() {
+    renderViewHeader();
+    renderLgpdBadge();
+    if (state.activeModule === 'agenda') {
+      renderAgenda();
+    } else {
+      renderDashboard();
+    }
+  }
+
+  /* ------------------- Modal: Cadastro / Edição Formação ------------------- */
   function updateTeamSuggestions(axis) {
     const list = $('teamSuggestionsList');
     const teams = (AXIS_META[axis] && AXIS_META[axis].teams) || [];
@@ -585,7 +964,6 @@
       'pTecnicos', 'pEstudantes', 'pOutros'
     ].reduce((acc, id) => acc + Hub.utils.toNonNegInt($(id).value), 0);
     const inscr = Hub.utils.toNonNegInt($('fInscritos').value);
-
     const freqText = inscr > 0 ? ` • Freq.: ${formatPct((sum / inscr) * 100)}` : '';
     const totalEl = $('fTotalPreview');
     totalEl.firstChild.nodeValue = `${formatNumber(sum)} `;
@@ -611,7 +989,7 @@
     $('fEquipe').value = (record && record.equipe) || '';
     $('fFormador').value = (record && record.formador) || '';
     $('fLocal').value = (record && record.local) || '';
-    $('fData').value = (record && record.data) || new Date().toISOString().slice(0, 10);
+    $('fData').value = (record && record.data) || todayIso;
     $('fCarga').value = record && record.carga_horaria !== undefined ? record.carga_horaria : 4;
     $('fInscritos').value = record && record.inscritos !== undefined ? record.inscritos : 0;
 
@@ -632,7 +1010,7 @@
     event.preventDefault();
     const eixoEl = document.querySelector('input[name="fEixo"]:checked');
     const eixo = eixoEl ? eixoEl.value : 'ddpm_pedagogica';
-    const data = $('fData').value || new Date().toISOString().slice(0, 10);
+    const data = $('fData').value || todayIso;
 
     const payload = {
       id: $('fId').value || Hub.utils.generateId('frm'),
@@ -673,14 +1051,10 @@
     renderAll();
     showToast('Formação salva localmente (zero dados pessoais armazenados).', 'ok');
 
-    // Envio automático para o Google Planilhas se ativado
-    if (state.settings.autoSyncPush && state.settings.sheetsUrl) {
+    const url = getEffectiveServerUrl();
+    if (state.settings.autoSyncPush && url) {
       try {
-        await Hub.importers.pushRecordsToGoogleEndpoint(
-          state.settings.sheetsUrl,
-          state.settings.sheetsToken,
-          [payload]
-        );
+        await Hub.importers.pushRecordsToGoogleEndpoint(url, getEffectiveToken(), [payload], state.session ? state.session.gerenciaId : '');
         state.settings = Hub.store.saveSettings({ lastSyncAt: new Date().toISOString() });
         showToast('Formação sincronizada automaticamente com o Google Planilhas!', 'ok');
       } catch (err) {
@@ -738,10 +1112,7 @@
 
       $('btnUseAttendanceDraft').addEventListener('click', () => {
         closeDialog('modalImport');
-        openFormationModal(result.draft, {
-          isNewDraft: true,
-          customTitle: 'Revisar Formação (Totais Anonimizados)'
-        });
+        openFormationModal(result.draft, { isNewDraft: true, customTitle: 'Revisar Formação (Totais Anonimizados)' });
       });
       return;
     }
@@ -764,7 +1135,7 @@
     const sampleRows = records.slice(0, 6).map((r) => `
       <tr>
         <td>${escapeHtml(formatDateBR(r.data))}</td>
-        <td><span class="badge ${r.eixo === 'gte_te' ? 'badge-gte' : 'badge-ddpm'}">${r.eixo === 'gte_te' ? 'GTE' : 'DDPM'}</span></td>
+        <td><span class="badge ${r.eixo === 'gte_te' ? 'badge-gte' : 'badge-ddpm'}">${r.eixo === 'gte_te' ? 'GTE' : 'GFC'}</span></td>
         <td>${escapeHtml(r.titulo)}</td>
         <td>${escapeHtml(r.local)}</td>
         <td class="num-col">${formatNumber(r.total_participantes)}</td>
@@ -775,7 +1146,7 @@
       ${piiWarning}
       <div class="callout callout-ok" style="margin-bottom:0.65rem;">
         <strong>Prévia pronta (${escapeHtml(sourceLabel)}):</strong>
-        <span>${formatNumber(records.length)} formação(ões) • ${formatNumber(ddpmCount)} DDPM Pedagógica • ${formatNumber(gteCount)} GTE (TE) • <strong>${formatNumber(totalPart)} participações</strong>${anonCount > 0 ? ` • ${formatNumber(anonCount)} presença(s) anonimizada(s) para Cursistas Únicos` : ''}.</span>
+        <span>${formatNumber(records.length)} formação(ões) • ${formatNumber(ddpmCount)} GFC • ${formatNumber(gteCount)} GTE • <strong>${formatNumber(totalPart)} participações</strong>${anonCount > 0 ? ` • ${formatNumber(anonCount)} presença(s) anonimizada(s)` : ''}.</span>
       </div>
       <div class="table-wrap">
         <table class="data-table" style="min-width:520px;">
@@ -817,32 +1188,21 @@
 
     $('btnUseDocDraft').addEventListener('click', () => {
       closeDialog('modalImport');
-      openFormationModal(d, {
-        isNewDraft: true,
-        customTitle: 'Revisar Dados Extraídos (Word/PDF)'
-      });
+      openFormationModal(d, { isNewDraft: true, customTitle: 'Revisar Dados Extraídos (Word/PDF)' });
     });
   }
 
-  /* ------------------- Modal: Segurança & LGPD ------------------- */
   function openSecurityModal() {
     const audit = Hub.lgpd.auditRecordsForPII(state.records);
     const checklist = $('lgpdChecklist');
     const items = [
-      { ok: true, text: 'Arquitetura Zero PHP: processamento ocorre localmente no navegador do usuário.' },
-      { ok: audit.compliant, text: audit.compliant ? 'Base atual auditada: nenhum CPF, e-mail ou coluna pessoal detectada.' : `Atenção: ${audit.issues} possível(is) padrão(ões) sensível(is) detectado(s) — revise os textos.` },
-      { ok: true, text: 'Listas de presença nominais ficam restritas na aba Frequencia_Lista do Google Drive; ao HUB chegam apenas totais e hashes anônimos irreversíveis.' },
-      { ok: true, text: 'Backup SQLite (.sqlite) grava somente totais estatísticos e hashes anônimos por eixo, equipe, local e perfil.' },
-      { ok: Boolean(state.settings.sheetsUrl), text: state.settings.sheetsUrl ? 'Sincronização Google Planilhas configurada.' : 'Sincronização Google Planilhas ainda não configurada (rodando em modo local).' }
+      { ok: true, text: 'Autenticação via Login e Senha com hash SHA-256 salvo na aba Credenciados do Google Planilhas.' },
+      { ok: audit.compliant, text: audit.compliant ? 'Base atual auditada: nenhum CPF, e-mail ou coluna pessoal detectada.' : `Atenção: ${audit.issues} possível(is) padrão(ões) sensível(is) detectado(s).` },
+      { ok: true, text: 'Listas de presença nominais ficam restritas no Google Drive; ao HUB chegam apenas totais e hashes anônimos.' },
+      { ok: true, text: 'Backup SQLite (.sqlite) grava somente totais estatísticos e hashes anônimos.' },
+      { ok: Boolean(getEffectiveServerUrl()), text: getEffectiveServerUrl() ? 'Conexão Google Planilhas configurada.' : 'Conexão Google Planilhas ainda não configurada (rodando em modo local).' }
     ];
-
-    checklist.innerHTML = items.map((i) => `
-      <li>
-        <span aria-hidden="true">${i.ok ? '✅' : '⚠️'}</span>
-        <span>${escapeHtml(i.text)}</span>
-      </li>
-    `).join('');
-
+    checklist.innerHTML = items.map((i) => `<li><span aria-hidden="true">${i.ok ? '✅' : '⚠️'}</span><span>${escapeHtml(i.text)}</span></li>`).join('');
     $('cfgEmailHint').value = state.settings.googleClientEmailHint || '';
     openDialog('modalSecurity');
   }
@@ -852,26 +1212,130 @@
       `${formatNumber(state.records.length)} formação(ões)`,
       `${formatNumber(state.attendance.length)} presença(s) anonimizada(s) na base local.`
     ];
-    if (state.settings.lastBackupAt) {
-      parts.push(`Último backup: ${new Date(state.settings.lastBackupAt).toLocaleString('pt-BR')}.`);
-    }
-    if (state.settings.lastSyncAt) {
-      parts.push(`Último sync Google: ${new Date(state.settings.lastSyncAt).toLocaleString('pt-BR')}.`);
-    }
+    if (state.settings.lastBackupAt) parts.push(`Último backup: ${new Date(state.settings.lastBackupAt).toLocaleString('pt-BR')}.`);
+    if (state.settings.lastSyncAt) parts.push(`Último sync Google: ${new Date(state.settings.lastSyncAt).toLocaleString('pt-BR')}.`);
     $('backupStatusText').textContent = parts.join(' ');
   }
 
   /* ------------------- Bind de Eventos ------------------- */
   function bindEvents() {
+    // Tema em ambas as telas
+    const toggleTheme = () => {
+      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+    };
+    $('btnThemeToggle').addEventListener('click', toggleTheme);
+    $('btnLoginThemeToggle').addEventListener('click', toggleTheme);
+
+    // Mostrar/ocultar senha no login
+    $('btnTogglePwd').addEventListener('click', () => {
+      const pwd = $('loginPassword');
+      pwd.type = pwd.type === 'password' ? 'text' : 'password';
+    });
+
+    // Login por e-mail e senha (Google Planilhas / Apps Script)
+    $('formLogin').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = $('loginEmail').value.trim();
+      const password = $('loginPassword').value;
+      const url = getEffectiveServerUrl();
+
+      if (!email || !password) {
+        setLoginFeedback('Informe seu e-mail institucional e senha.');
+        return;
+      }
+      if (!url) {
+        setLoginFeedback('Conexão com o Google Planilhas ainda não configurada. Clique em "⚙ Configurar conexão" ou use o Modo Demonstração Local abaixo.');
+        return;
+      }
+
+      const btn = $('btnLoginSubmit');
+      const prev = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Autenticando...';
+      setLoginFeedback('');
+
+      try {
+        const res = await Hub.importers.authenticateWithGoogle(url, email, password);
+        state.settings = Hub.store.saveSettings({
+          googleClientEmailHint: res.user.email,
+          lastSyncAt: new Date().toISOString()
+        });
+        if (Array.isArray(res.formacoes)) {
+          const proc = Hub.importers.processStructuredRows(res.formacoes, 'google_sheets');
+          state.records = await Hub.store.mergeRecords(state.records, proc.records || [], 'replace');
+        }
+        if (Array.isArray(res.presencas_anonimas)) {
+          state.attendance = await Hub.store.saveAttendance(res.presencas_anonimas);
+        }
+        if (Array.isArray(res.agenda)) {
+          state.agendaEvents = Hub.agenda.saveAll(res.agenda);
+        }
+        enterSession({
+          gerenciaId: mapGerenciaCodeToId(res.user.gerencia),
+          mode: 'google',
+          email: res.user.email,
+          nome: res.user.nome,
+          sessionToken: res.session_token
+        });
+        showToast(`Bem-vindo(a), ${res.user.nome || res.user.email}!`, 'ok');
+      } catch (err) {
+        setLoginFeedback(err.message || 'Falha na autenticação.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prev;
+      }
+    });
+
+    // Demonstração Local rápida
+    document.querySelectorAll('[data-demo-gerencia]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const code = btn.getAttribute('data-demo-gerencia');
+        enterSession({
+          gerenciaId: mapGerenciaCodeToId(code),
+          mode: 'local',
+          email: '',
+          nome: `Demo ${code}`
+        });
+        showToast(`Sessão demonstrativa aberta como ${code}.`, 'ok');
+      });
+    });
+
+    // Configurar servidor (Admin)
+    $('btnOpenServerConfig').addEventListener('click', () => {
+      $('cfgServerUrl').value = getEffectiveServerUrl();
+      $('cfgServerToken').value = state.settings.sheetsToken || '';
+      openDialog('modalServerConfig');
+    });
+    $('btnSaveServerCfg').addEventListener('click', () => {
+      state.settings = Hub.store.saveSettings({
+        sheetsUrl: $('cfgServerUrl').value.trim(),
+        sheetsToken: $('cfgServerToken').value.trim()
+      });
+      updateLoginScreenState();
+      closeDialog('modalServerConfig');
+      showToast('URL do servidor salva neste navegador.', 'ok');
+    });
+
+    // Sair / Info LGPD
+    $('btnPortalLgpdInfo').addEventListener('click', openSecurityModal);
+    $('btnExitToPortal').addEventListener('click', lockAndLogout);
+    $('btnNavExitPortal').addEventListener('click', lockAndLogout);
+
+    // Módulos
+    $('btnModulePainel').addEventListener('click', () => switchModule('painel'));
+    $('btnModuleAgenda').addEventListener('click', () => switchModule('agenda'));
+
+    // Trocar visão por gerência (DDPM consolidado / GFC / GTE)
     document.querySelectorAll('[data-view-btn]').forEach((btn) => {
       btn.addEventListener('click', () => {
         state.view = btn.getAttribute('data-view-btn');
         state.equipe = 'todas';
-        setSidebarOpen(false);
-        renderAll();
+        switchModule('painel');
       });
     });
 
+    // Menu mobile
     $('btnMobileMenu').addEventListener('click', () => setSidebarOpen(true));
     $('btnCloseSidebar').addEventListener('click', () => setSidebarOpen(false));
     $('sidebarBackdrop').addEventListener('click', () => setSidebarOpen(false));
@@ -881,15 +1345,9 @@
       }
     });
 
-    // Filtros de período
-    $('filterPeriodType').addEventListener('change', (e) => {
-      state.period.type = e.target.value;
-      renderAll();
-    });
-    $('filterYear').addEventListener('change', (e) => {
-      state.period.year = e.target.value;
-      renderAll();
-    });
+    // Filtros do painel
+    $('filterPeriodType').addEventListener('change', (e) => { state.period.type = e.target.value; renderAll(); });
+    $('filterYear').addEventListener('change', (e) => { state.period.year = e.target.value; renderAll(); });
     $('filterSub').addEventListener('change', (e) => {
       const val = e.target.value;
       if (state.period.type === 'mensal') state.period.month = val;
@@ -898,23 +1356,10 @@
       if (state.period.type === 'semestral') state.period.semester = val;
       renderAll();
     });
-    $('filterStartDate').addEventListener('change', (e) => {
-      state.period.startDate = e.target.value;
-      renderAll();
-    });
-    $('filterEndDate').addEventListener('change', (e) => {
-      state.period.endDate = e.target.value;
-      renderAll();
-    });
-
-    $('filterTeam').addEventListener('change', (e) => {
-      state.equipe = e.target.value;
-      renderAll();
-    });
-    $('filterSearch').addEventListener('input', (e) => {
-      state.busca = e.target.value;
-      renderAll();
-    });
+    $('filterStartDate').addEventListener('change', (e) => { state.period.startDate = e.target.value; renderAll(); });
+    $('filterEndDate').addEventListener('change', (e) => { state.period.endDate = e.target.value; renderAll(); });
+    $('filterTeam').addEventListener('change', (e) => { state.equipe = e.target.value; renderAll(); });
+    $('filterSearch').addEventListener('input', (e) => { state.busca = e.target.value; renderAll(); });
     $('btnResetFilters').addEventListener('click', () => {
       state.period.type = 'todos';
       state.period.startDate = '';
@@ -925,106 +1370,71 @@
       renderAll();
     });
 
-    // Tema (painel e portal)
-    const toggleTheme = () => {
-      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      applyTheme(next);
+    // Filtros e navegação da Agenda
+    const shiftMonth = (delta) => {
+      const [y, m] = state.agendaFilter.month.split('-').map(Number);
+      const dt = new Date(y, m - 1 + delta, 1);
+      state.agendaFilter.month = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+      state.agendaFilter.selectedDate = '';
+      renderAgenda();
     };
-    $('btnThemeToggle').addEventListener('click', toggleTheme);
-    $('btnPortalThemeToggle').addEventListener('click', toggleTheme);
-
-    // Portal & Gate de acesso por gerência
-    $('btnPortalLgpdInfo').addEventListener('click', openSecurityModal);
-    $('btnExitToPortal').addEventListener('click', lockAndReturnToPortal);
-    $('btnNavExitPortal').addEventListener('click', lockAndReturnToPortal);
-
-    document.querySelectorAll('[data-gate-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => switchGateTab(btn.getAttribute('data-gate-tab')));
+    $('btnCalPrev').addEventListener('click', () => shiftMonth(-1));
+    $('btnCalNext').addEventListener('click', () => shiftMonth(1));
+    $('btnCalToday').addEventListener('click', () => {
+      state.agendaFilter.month = todayIso.slice(0, 7);
+      state.agendaFilter.selectedDate = todayIso;
+      renderAgenda();
+    });
+    $('btnAgdShowMonth').addEventListener('click', () => {
+      state.agendaFilter.selectedDate = '';
+      renderAgenda();
+    });
+    $('agdFilterSpace').addEventListener('change', (e) => { state.agendaFilter.space = e.target.value; renderAgenda(); });
+    $('agdFilterDdz').addEventListener('change', (e) => { state.agendaFilter.ddz = e.target.value; renderAgenda(); });
+    $('agdFilterGerencia').addEventListener('change', (e) => { state.agendaFilter.gerencia = e.target.value; renderAgenda(); });
+    $('agdFilterSearch').addEventListener('input', (e) => { state.agendaFilter.busca = e.target.value; renderAgenda(); });
+    $('btnAgdResetFilters').addEventListener('click', () => {
+      state.agendaFilter.space = 'todos';
+      state.agendaFilter.ddz = 'todas';
+      state.agendaFilter.gerencia = 'todas';
+      state.agendaFilter.busca = '';
+      state.agendaFilter.selectedDate = '';
+      $('agdFilterSearch').value = '';
+      renderAgenda();
     });
 
-    $('btnGateConnectGoogle').addEventListener('click', async () => {
-      const ger = getGerenciaById(state.gateGerenciaId);
-      if (!ger) return;
-      const email = $('gateEmail').value.trim();
-      const url = $('gateSheetsUrl').value.trim();
-      const token = $('gateSheetsToken').value.trim();
-
-      if (!url) {
-        setGateFeedback('Informe a URL do Web App (Google Apps Script) ou altere para a aba "Modo Local (Offline / Testes)".');
-        return;
-      }
-
-      const btn = $('btnGateConnectGoogle');
-      const prevText = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = 'Verificando...';
-      setGateFeedback('');
-
-      try {
-        const res = await Hub.importers.syncFromGoogleEndpoint(url, token, ger.id);
-        state.settings = Hub.store.saveSettings({
-          sheetsUrl: url,
-          sheetsToken: token,
-          googleClientEmailHint: email || state.settings.googleClientEmailHint,
-          lastSyncAt: new Date().toISOString()
-        });
-        state.records = await Hub.store.mergeRecords(state.records, res.records || [], 'replace');
-        if (Array.isArray(res.presencasAnonimas)) {
-          state.attendance = await Hub.store.saveAttendance(res.presencasAnonimas);
-        }
-        closeDialog('modalAccessGate');
-        await enterGerenciaSession({ gerenciaId: ger.id, mode: 'google', email });
-        showToast(`Acesso autorizado! Painel ${ger.sigla} sincronizado com o Google Planilhas.`, 'ok');
-      } catch (err) {
-        setGateFeedback(err.message || 'Não foi possível validar o acesso no Google Planilhas.');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = prevText;
-      }
+    // Alerta inteligente em tempo real no modal da Agenda
+    ['agdData', 'agdHoraIni', 'agdHoraFim', 'agdSala', 'agdQtd', 'agdStatus'].forEach((id) => {
+      $(id).addEventListener('input', updateAgendaSmartAlert);
+      $(id).addEventListener('change', updateAgendaSmartAlert);
     });
+    $('formAgendaEvent').addEventListener('submit', handleSaveAgenda);
 
-    $('btnGateEnterLocal').addEventListener('click', async () => {
-      const ger = getGerenciaById(state.gateGerenciaId);
-      if (!ger) return;
-      const localUser = $('gateLocalUser').value.trim();
-      if (localUser) {
-        state.settings = Hub.store.saveSettings({ googleClientEmailHint: localUser });
-      }
-      closeDialog('modalAccessGate');
-      await enterGerenciaSession({ gerenciaId: ger.id, mode: 'local', email: localUser });
-      showToast(`Painel ${ger.sigla} aberto em Modo Local.`, 'ok');
-    });
-
+    // Imprimir
     $('btnPrintReport').addEventListener('click', () => global.print());
 
-    const triggerNew = () => {
-      setSidebarOpen(false);
-      openFormationModal(null);
-    };
+    // Ações principais
+    const triggerNew = () => { setSidebarOpen(false); openFormationModal(null); };
+    const triggerNewAgenda = () => { setSidebarOpen(false); openAgendaModal(null); };
     const triggerImport = () => {
       setSidebarOpen(false);
       resetImportPreview();
-      $('gsheetsUrl').value = state.settings.sheetsUrl || '';
+      $('gsheetsUrl').value = getEffectiveServerUrl();
       $('gsheetsToken').value = state.settings.sheetsToken || '';
       $('gsheetsAutoPush').checked = Boolean(state.settings.autoSyncPush);
       openDialog('modalImport');
     };
-    const triggerBackup = () => {
-      setSidebarOpen(false);
-      updateBackupStatusText();
-      openDialog('modalBackup');
-    };
+    const triggerBackup = () => { setSidebarOpen(false); updateBackupStatusText(); openDialog('modalBackup'); };
 
-    $('btnTopNew').addEventListener('click', triggerNew);
+    $('btnTopNew').addEventListener('click', () => (state.activeModule === 'agenda' ? triggerNewAgenda() : triggerNew()));
     $('btnNavNew').addEventListener('click', triggerNew);
+    $('btnNavNewAgenda').addEventListener('click', triggerNewAgenda);
+    $('btnNewAgendaTop').addEventListener('click', triggerNewAgenda);
     $('btnNavImport').addEventListener('click', triggerImport);
     $('btnTableImport').addEventListener('click', triggerImport);
     $('btnDemoImport').addEventListener('click', triggerImport);
     $('btnNavBackup').addEventListener('click', triggerBackup);
-    $('btnNavSecurity').addEventListener('click', () => {
-      setSidebarOpen(false);
-      openSecurityModal();
-    });
+    $('btnNavSecurity').addEventListener('click', () => { setSidebarOpen(false); openSecurityModal(); });
 
     document.querySelectorAll('[data-close-dialog]').forEach((btn) => {
       btn.addEventListener('click', () => closeDialog(btn.getAttribute('data-close-dialog')));
@@ -1040,8 +1450,7 @@
     $('formFormation').addEventListener('submit', handleSaveFormation);
 
     $('btnClearDemo').addEventListener('click', async () => {
-      const ok = global.confirm('Remover os exemplos fictícios e iniciar sua base limpa? (Você pode recarregá-los depois em Backup SQLite.)');
-      if (!ok) return;
+      if (!global.confirm('Remover os exemplos fictícios e iniciar sua base limpa?')) return;
       Hub.store.saveSettings({ demoCleared: true, demoLoaded: false });
       state.records = await Hub.store.saveAll([]);
       state.attendance = await Hub.store.saveAttendance([]);
@@ -1050,10 +1459,7 @@
     });
 
     document.querySelectorAll('[data-import-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        switchImportTab(btn.getAttribute('data-import-tab'));
-        resetImportPreview();
-      });
+      btn.addEventListener('click', () => { switchImportTab(btn.getAttribute('data-import-tab')); resetImportPreview(); });
     });
 
     const handleSheetFile = async (file) => {
@@ -1076,18 +1482,8 @@
     });
 
     const dz = $('sheetDropzone');
-    ['dragenter', 'dragover'].forEach((ev) => {
-      dz.addEventListener(ev, (e) => {
-        e.preventDefault();
-        dz.classList.add('is-dragover');
-      });
-    });
-    ['dragleave', 'drop'].forEach((ev) => {
-      dz.addEventListener(ev, (e) => {
-        e.preventDefault();
-        dz.classList.remove('is-dragover');
-      });
-    });
+    ['dragenter', 'dragover'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('is-dragover'); }));
+    ['dragleave', 'drop'].forEach((ev) => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('is-dragover'); }));
     dz.addEventListener('drop', (e) => {
       const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
       if (file) handleSheetFile(file);
@@ -1107,30 +1503,32 @@
       }
     });
 
-    // Google Sheets Sync (Leitura + Gravação)
     $('btnSaveGoogleConfig').addEventListener('click', () => {
       state.settings = Hub.store.saveSettings({
         sheetsUrl: $('gsheetsUrl').value.trim(),
         sheetsToken: $('gsheetsToken').value.trim(),
         autoSyncPush: $('gsheetsAutoPush').checked
       });
+      updateLoginScreenState();
       renderViewHeader();
       showToast('Configuração do Google Planilhas salva localmente.', 'ok');
     });
 
     $('btnSyncGoogleNow').addEventListener('click', async () => {
       const url = $('gsheetsUrl').value.trim();
-      const token = $('gsheetsToken').value.trim();
+      const token = $('gsheetsToken').value.trim() || getEffectiveToken();
       const gerId = state.session ? state.session.gerenciaId : '';
       try {
         showToast('Consultando Google Planilhas...', '');
         const res = await Hub.importers.syncFromGoogleEndpoint(url, token, gerId);
         state.settings = Hub.store.saveSettings({
           sheetsUrl: url,
-          sheetsToken: token,
           autoSyncPush: $('gsheetsAutoPush').checked,
           lastSyncAt: new Date().toISOString()
         });
+        if (Array.isArray(res.agenda)) {
+          state.agendaEvents = Hub.agenda.saveAll(res.agenda);
+        }
         renderImportResult(res, 'Google Planilhas');
       } catch (err) {
         showToast(err.message || 'Erro ao sincronizar com Google Planilhas.', 'error');
@@ -1139,7 +1537,7 @@
 
     $('btnPushGoogleNow').addEventListener('click', async () => {
       const url = $('gsheetsUrl').value.trim();
-      const token = $('gsheetsToken').value.trim();
+      const token = $('gsheetsToken').value.trim() || getEffectiveToken();
       const gerId = state.session ? state.session.gerenciaId : '';
       if (state.records.length === 0) {
         showToast('Não há formações locais para enviar.', 'warn');
@@ -1148,25 +1546,18 @@
       try {
         showToast(`Enviando ${state.records.length} formação(ões) para o Google Planilhas...`, '');
         const res = await Hub.importers.pushRecordsToGoogleEndpoint(url, token, state.records, gerId);
-        state.settings = Hub.store.saveSettings({
-          sheetsUrl: url,
-          sheetsToken: token,
-          lastSyncAt: new Date().toISOString()
-        });
+        state.settings = Hub.store.saveSettings({ sheetsUrl: url, lastSyncAt: new Date().toISOString() });
         showToast(`Planilha atualizada! Inseridas: ${res.inserted || 0} • Atualizadas: ${res.updated || 0}.`, 'ok');
       } catch (err) {
         showToast(err.message || 'Falha ao enviar para o Google Planilhas.', 'error');
       }
     });
 
-    // Confirmar importação em lote
     $('btnConfirmImport').addEventListener('click', async () => {
       if (!state.pendingImport || state.pendingImport.length === 0) return;
       const mode = $('importMergeMode').value || 'merge';
       state.records = await Hub.store.mergeRecords(state.records, state.pendingImport, mode);
-      if (state.pendingAttendance) {
-        state.attendance = await Hub.store.saveAttendance(state.pendingAttendance);
-      }
+      if (state.pendingAttendance) state.attendance = await Hub.store.saveAttendance(state.pendingAttendance);
       const count = state.pendingImport.length;
       resetImportPreview();
       closeDialog('modalImport');
@@ -1174,7 +1565,6 @@
       showToast(`${formatNumber(count)} formação(ões) importada(s) com segurança!`, 'ok');
     });
 
-    // Backup SQLite & Exportações
     $('btnExportSqlite').addEventListener('click', async () => {
       try {
         showToast('Gerando backup SQLite via WebAssembly...', '');
@@ -1193,9 +1583,7 @@
       try {
         showToast('Lendo e validando backup SQLite...', '');
         const res = await Hub.sqlite.importSQLite(file);
-        const replace = global.confirm(
-          `Foram encontrados ${res.records.length} registro(s) no arquivo "${file.name}".\n\nOK = Substituir base atual\nCancelar = Mesclar com a base atual`
-        );
+        const replace = global.confirm(`Foram encontrados ${res.records.length} registro(s) em "${file.name}".\n\nOK = Substituir base atual\nCancelar = Mesclar`);
         state.records = await Hub.store.mergeRecords(state.records, res.records, replace ? 'replace' : 'merge');
         if (Array.isArray(res.presencasAnonimas) && (res.presencasAnonimas.length > 0 || replace)) {
           state.attendance = await Hub.store.saveAttendance(res.presencasAnonimas);
@@ -1230,17 +1618,18 @@
       Hub.store.saveSettings({ demoLoaded: true, demoCleared: false });
       state.records = await Hub.store.mergeRecords(state.records, demo, 'merge');
       state.attendance = await Hub.store.saveAttendance(Hub.store.buildDemoAnonymousAttendance(demo));
+      state.agendaEvents = Hub.agenda.saveAll(Hub.agenda.buildDemoEvents());
       updateBackupStatusText();
       renderAll();
-      showToast('Dados demonstrativos recarregados.', 'ok');
+      showToast('Dados demonstrativos recarregados (Painel + Agenda).', 'ok');
     });
 
     $('btnWipeAllData').addEventListener('click', async () => {
-      const ok = global.confirm('Tem certeza que deseja zerar TODA a base local deste navegador? Exporte um backup SQLite ou JSON antes se quiser guardar.');
-      if (!ok) return;
+      if (!global.confirm('Tem certeza que deseja zerar TODA a base local deste navegador?')) return;
       Hub.store.saveSettings({ demoCleared: true, demoLoaded: false });
       state.records = await Hub.store.saveAll([]);
       state.attendance = await Hub.store.saveAttendance([]);
+      state.agendaEvents = Hub.agenda.saveAll([]);
       updateBackupStatusText();
       closeDialog('modalBackup');
       renderAll();
@@ -1248,9 +1637,7 @@
     });
 
     $('btnSaveSecurityConfig').addEventListener('click', () => {
-      state.settings = Hub.store.saveSettings({
-        googleClientEmailHint: $('cfgEmailHint').value.trim()
-      });
+      state.settings = Hub.store.saveSettings({ googleClientEmailHint: $('cfgEmailHint').value.trim() });
       renderViewHeader();
       closeDialog('modalSecurity');
       showToast('Identificação salva localmente.', 'ok');
@@ -1266,9 +1653,7 @@
       if (!state.deferredInstallPrompt) return;
       state.deferredInstallPrompt.prompt();
       const choice = await state.deferredInstallPrompt.userChoice;
-      if (choice && choice.outcome === 'accepted') {
-        showToast('HUB instalado como aplicativo no dispositivo!', 'ok');
-      }
+      if (choice && choice.outcome === 'accepted') showToast('HUB instalado como aplicativo no dispositivo!', 'ok');
       state.deferredInstallPrompt = null;
       $('btnInstallPwa').hidden = true;
     });
@@ -1277,7 +1662,7 @@
   /* ------------------------- Inicialização ------------------------- */
   async function init() {
     applyTheme(state.settings.theme || 'light');
-    renderPortal();
+    updateLoginScreenState();
     bindEvents();
 
     if (location.protocol === 'https:' || location.protocol === 'http:') {
@@ -1292,19 +1677,20 @@
     try {
       state.records = await Hub.store.loadAll();
       state.attendance = await Hub.store.loadAttendance();
+      state.agendaEvents = Hub.agenda.loadAll();
     } catch (err) {
       state.records = [];
       state.attendance = [];
+      state.agendaEvents = [];
       showToast('Não foi possível acessar o armazenamento local. Iniciando vazio.', 'warn');
     }
 
-    // Só abre o painel automaticamente se já houver sessão ativa nesta aba (ex.: F5)
     const savedSession = loadSession();
     if (savedSession) {
-      await enterGerenciaSession(savedSession);
+      enterSession(savedSession);
     } else {
       $('appShell').hidden = true;
-      $('portalScreen').hidden = false;
+      $('loginScreen').hidden = false;
     }
 
     if (
